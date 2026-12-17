@@ -1,40 +1,153 @@
+<div align="center">
+
+<img src="AudioLan.ico" width="96" alt="AudioLan">
+
 # AudioLan
 
-Controla el **audio, la música y el escritorio** de varias PCs con Windows desde una sola ventana, dentro de tu red local. Pensado para un caso concreto: tener los auriculares en una PC y oír en ellos lo que suena en las demás.
+**Controla el audio, la música y el escritorio de todas tus PCs con Windows desde una sola ventana.**
 
-Es una aplicación de escritorio para Windows (C# / .NET 8). No necesita servidor ni cuenta: cada PC ejecuta el mismo programa y las PCs se vinculan entre sí con un token.
+[![Release](https://img.shields.io/github/v/release/D3M0N63/AudioLan?style=flat-square&color=f5a33c)](https://github.com/D3M0N63/AudioLan/releases/latest)
+![Plataforma](https://img.shields.io/badge/plataforma-Windows%2010%20%7C%2011-1f2937?style=flat-square)
+![.NET](https://img.shields.io/badge/.NET-8-512bd4?style=flat-square)
+![Red](https://img.shields.io/badge/red-solo%20LAN-1f2937?style=flat-square)
 
-## Qué hace
+[Descargar](https://github.com/D3M0N63/AudioLan/releases/latest) · [Funciones](#funciones) · [Instalación](#instalación) · [Seguridad](#seguridad) · [Compilar](#compilar-desde-el-código)
 
-- **Panel de todas tus PCs:** volumen, silencio, reproducir/pausar y siguiente/anterior de cualquier PC, y volumen por aplicación.
-- **Audio compartido:** una PC reproduce el audio de otra por sus auriculares. La PC de origen puede quedarse en silencio mientras tanto.
-- **Servidor de audio:** eliges una PC y esta escucha automáticamente a todas las demás a la vez, sin elegirlas una por una.
-- **Control de escritorio:** ver y controlar otra PC (ratón, teclado, portapapeles de texto, pantalla completa y elección de monitor), con aviso de permiso en la PC controlada. Funciona también con una PC sin monitor.
-- **Ventanas de administrador (opcional):** un componente que se instala una vez permite ver y usar los avisos de permisos de Windows (UAC) durante el control remoto.
-- **Atajos globales** configurables para volumen, música, cambiar de equipo y escuchar su audio.
-- **Actualizaciones** desde Ajustes: busca la última versión publicada en GitHub (Releases) y también en tus otras PCs vinculadas, sin internet.
-- **Instalador por usuario** con asistente, sin permisos de administrador.
+</div>
+
+---
+
+## Para qué sirve
+
+Tienes varias PCs en casa u oficina y unos auriculares conectados a una sola. AudioLan te deja **oír en esos auriculares lo que suena en las demás**, subir o bajar el volumen de cualquiera, pausar su música y, si hace falta, **controlar su escritorio** como con AnyDesk, todo dentro de tu red local y sin cuentas ni servidores.
+
+Es una aplicación nativa de Windows (C# / .NET 8) en un único `.exe`. Cada PC ejecuta el mismo programa; las PCs se vinculan entre sí con un token.
+
+## Funciones
+
+| | |
+|---|---|
+| **Panel de equipos** | Volumen, silencio, reproducir/pausar y siguiente/anterior de cualquier PC, más volumen por aplicación. |
+| **Audio compartido** | Una PC reproduce el audio de otra por su salida predeterminada. Opcionalmente la PC de origen se silencia mientras tanto. |
+| **Servidor de audio** | Eliges una PC y esta escucha automáticamente a todas las demás a la vez, sin elegirlas una por una. |
+| **Control de escritorio** | Ver y controlar otra PC: ratón, teclado, portapapeles de texto, pantalla completa y selector visual de monitor. Pide permiso en la PC controlada. |
+| **PCs sin monitor** | Modo «aceptar sin preguntar» para controlar un equipo que no tiene a nadie delante. |
+| **Ventanas de administrador** | Componente opcional que permite ver y usar los avisos de UAC durante el control remoto. |
+| **Atajos globales** | Volumen, silencio, reproducción, cambio de equipo y escucha, todos configurables. |
+| **Actualizaciones** | Desde GitHub Releases o desde otra de tus PCs, con verificación SHA-256. |
+| **Instalador** | Asistente por usuario, sin permisos de administrador, con desinstalación desde *Aplicaciones instaladas*. |
+
+## Instalación
+
+**Requisitos:** Windows 10 u 11 y las PCs en la misma red local. No hace falta instalar .NET.
+
+1. Descarga `AudioLan.exe` de la [última release](https://github.com/D3M0N63/AudioLan/releases/latest).
+2. Ejecútalo en cada PC. Para ver el asistente de instalación, renómbralo a `Instalar AudioLan.exe` o ejecútalo con `--install`. Se instala solo para tu usuario en `%LOCALAPPDATA%\Programs\AudioLan`.
+3. En cada PC, clic derecho en el icono de la bandeja → **Permitir en el firewall** (pide permiso de administrador una vez).
+4. Vincula las PCs: en la ventana, pega el token del otro equipo (**Copiar mi token** en ese equipo). Si quieres que se vean entre todas, vincúlalas en ambos sentidos.
+
+> El `.exe` no está firmado, así que SmartScreen puede avisar la primera vez. Puedes comprobar la descarga con `AudioLan.exe.sha256`, incluido en cada release.
+
+### Opciones del instalador
+
+```text
+AudioLan.exe --install [--silent] [--no-autostart] [--no-shortcuts] [--no-start] [--firewall] [--desktop]
+AudioLan.exe --uninstall [--silent] [--delete-data] [--firewall]
+```
+
+## Uso
+
+Cada equipo vinculado tiene una tarjeta con sus controles:
+
+- **Escuchar su audio aquí** reproduce el audio de esa PC en esta.
+- **Usar como servidor de audio** convierte a esa PC en el destino de todas las demás. Solo hay un servidor a la vez.
+- **Controlar su escritorio** abre el visor remoto.
+- **Volumen por aplicación** ajusta cada programa por separado.
+
+### Control de escritorio
+
+Al conectar, la PC controlada muestra una petición que hay que aceptar (se rechaza sola a los 30 s) y, mientras dura la sesión, una barra roja con el botón **Detener**.
+
+| Atajo en el visor | Acción |
+|---|---|
+| `Ctrl+Alt+F` | Pantalla completa |
+| `Ctrl+Alt+1…9` | Elegir monitor |
+
+### Atajos globales por defecto
+
+| Atajo | Acción |
+|---|---|
+| `Ctrl+Alt+RePág` / `AvPág` | Subir / bajar volumen |
+| `Ctrl+Alt+M` | Silenciar |
+| `Ctrl+Alt+Espacio` | Reproducir o pausar |
+| `Ctrl+Alt+N` / `B` | Siguiente / anterior canción |
+| `Ctrl+Alt+T` | Cambiar de equipo |
+| `Ctrl+Alt+L` | Escuchar su audio |
+
+Se pueden cambiar en **Ajustes → Atajos**.
+
+### Ajustes
+
+| Pestaña | Contenido |
+|---|---|
+| General | Versión, búsqueda e instalación de actualizaciones |
+| Audio | Latencia (Baja, Normal o Estable), ganancia y silenciar el equipo de origen |
+| Atajos | Atajos globales |
+| Equipos | Token propio e instalación en este equipo |
+| Remoto | Aceptar control sin preguntar y control de ventanas de administrador |
 
 ## Cómo funciona
 
-Cada PC ejecuta un agente con la interfaz en la bandeja del sistema. Las PCs se descubren por difusión UDP y se vinculan con el token de la otra. Todo el tráfico va por la red local.
+```mermaid
+flowchart LR
+    subgraph A["PC A · con auriculares"]
+        UI["Ventana y bandeja"] --> AgA["Agente local"]
+        RX["Receptor de audio"]
+    end
+    subgraph B["PC B"]
+        AgB["Agente local"]
+        TX["Emisor de audio · WASAPI loopback"]
+        DK["Servidor de escritorio"]
+    end
+    AgA <-- "HTTP 5055 · token" --> AgB
+    TX -- "PCM 48 kHz · TCP 5058" --> RX
+    UI -- "JPEG por teselas · TCP 5059" --> DK
+    AgA -. "UDP 5056 · descubrimiento" .- AgB
+```
 
-| Puerto | Uso |
-|---|---|
-| 5055 TCP | API de control (volumen, música, ajustes, actualizaciones) |
-| 5056 UDP | Descubrimiento de equipos |
-| 5058 TCP | Audio |
-| 5059 TCP | Control de escritorio |
+| Puerto | Protocolo | Uso |
+|---|---|---|
+| 5055 | TCP | API de control: volumen, música, ajustes, actualizaciones |
+| 5056 | UDP | Descubrimiento de equipos |
+| 5058 | TCP | Transmisión de audio |
+| 5059 | TCP | Control de escritorio |
 
-El audio se captura con WASAPI (loopback), se convierte a 48 kHz estéreo con límite de picos y se envía como PCM de 16 bits; el receptor lo reproduce con un colchón de latencia ajustable (Baja, Normal o Estable).
+**Audio.** Se captura la mezcla del equipo con WASAPI (loopback), se convierte a estéreo de 48 kHz con limitador de picos y se envía como PCM de 16 bits. El receptor lo reproduce con un colchón de latencia (*jitter buffer*) ajustable y recorta el exceso si se acumula retraso.
 
-## Requisitos
+**Escritorio.** Se captura con BitBlt, se divide en teselas de 128 px y solo se envían las que cambian, codificadas en JPEG, a unos 30 fps. La entrada del visor se normaliza al monitor elegido.
 
-- Windows 10 u 11.
-- Las PCs en la misma red local.
-- Para compilar: [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0).
+**Ventanas de administrador.** Un programa normal no puede ver el escritorio protegido de UAC. El componente opcional se instala una vez, con permiso de administrador, en `Archivos de programa` y corre como sistema mediante una tarea programada. Se comunica con AudioLan por una tubería local restringida al usuario de la sesión y solo atiende a un cliente con el mismo contenido que él.
 
-## Compilar
+## Seguridad
+
+AudioLan está pensado para **redes locales de confianza**.
+
+- **Token.** Cada PC genera uno aleatorio (`%APPDATA%\AudioLan\token.txt`) que se exige para cualquier acción. Quien lo tenga puede controlar el volumen y la música de esa PC e incluso actualizarla: trátalo como una contraseña.
+- **Control de escritorio.** Exige confirmación en la PC controlada y muestra un aviso mientras dura. *Aceptar control sin preguntar* existe para PCs sin nadie delante; no lo actives en otras.
+- **Ventanas de administrador.** Quien pueda controlar esa PC podrá aceptar avisos de UAC. Hay que reactivar el componente después de cada actualización, porque solo acepta la misma versión exacta.
+- **Actualizaciones.** La descarga de GitHub solo se acepta de este repositorio y si la suma SHA-256 coincide. Quien pueda publicar una release puede ejecutar código en las PCs que se actualicen: protege la cuenta del repositorio con verificación en dos pasos.
+- **Sin cifrado.** El tráfico no va cifrado. No expongas los puertos a internet.
+
+## Limitaciones
+
+- Solo Windows y solo red local.
+- El control de escritorio no muestra la pantalla de bloqueo ni la de inicio de sesión.
+- El portapapeles compartido es solo texto (hasta 1 MB).
+- El ejecutable no está firmado.
+
+## Compilar desde el código
+
+Requiere el [SDK de .NET 8](https://dotnet.microsoft.com/download/dotnet/8.0).
 
 ```powershell
 dotnet publish -c Release -r win-x64 --self-contained `
@@ -42,69 +155,23 @@ dotnet publish -c Release -r win-x64 --self-contained `
   -p:EnableCompressionInSingleFile=true -p:DebugType=none -o dist
 ```
 
-El resultado es un único `dist\AudioLan.exe` que no necesita .NET instalado.
+El resultado es un único `dist\AudioLan.exe`.
 
-## Instalar y usar
-
-1. Descarga `AudioLan.exe` de la [última release](https://github.com/D3M0N63/AudioLan/releases/latest) (o compílalo) y cópialo a cada PC. Si lo renombras a `Instalar AudioLan.exe`, al abrirlo muestra un asistente de instalación (o usa `AudioLan.exe --install`). Se instala solo para tu usuario en `%LOCALAPPDATA%\Programs\AudioLan`.
-2. En cada PC, haz clic derecho en el icono de la bandeja y elige **Permitir en el firewall** (pide permiso de administrador una vez).
-3. Vincula las PCs: en la ventana, pega el token de la otra PC (**Copiar mi token** en la otra). Si quieres que todas se vean entre sí, vincúlalas en los dos sentidos.
-4. Usa los botones de cada tarjeta: **Escuchar su audio aquí**, **Controlar su escritorio**, **Usar como servidor de audio**, etc.
-5. Opcional: en **Ajustes → Remoto** puedes activar el control de ventanas de administrador (UAC) y, en una PC sin monitor, *Aceptar control sin preguntar*.
-
-El `.exe` no está firmado: si Windows SmartScreen avisa, comprueba la suma SHA-256 con `AudioLan.exe.sha256` de la release.
-
-Para desinstalar, usa *Aplicaciones instaladas* de Windows.
-
-### Atajos de teclado por defecto
-
-| Atajo | Acción |
-|---|---|
-| Ctrl+Alt+RePág / AvPág | Subir / bajar el volumen |
-| Ctrl+Alt+M | Silenciar |
-| Ctrl+Alt+Espacio | Reproducir o pausar |
-| Ctrl+Alt+N / B | Siguiente / anterior canción |
-| Ctrl+Alt+T | Cambiar de equipo |
-| Ctrl+Alt+L | Escuchar su audio |
-
-Se pueden cambiar en **Ajustes → Atajos**. En la ventana de control remoto: Ctrl+Alt+F pantalla completa y Ctrl+Alt+1…9 elige monitor.
-
-## Actualizaciones
-
-En **Ajustes → General → Buscar actualizaciones**, la app consulta la última *release* de este repositorio y a las PCs vinculadas, y ofrece la más nueva. La descarga de GitHub solo se acepta si la release incluye `AudioLan.exe` y `AudioLan.exe.sha256`, y si la suma SHA-256 coincide.
-
-Para publicar una versión nueva (mantenedor):
+### Publicar una versión
 
 ```powershell
-# 1. subir <Version> en AudioLan.csproj y compilar (ver «Compilar»)
-# 2. generar la suma y crear la release
+# 1. Sube <Version> en AudioLan.csproj y compila
+# 2. Genera la suma y crea la release (la etiqueta debe coincidir con la versión)
 (Get-FileHash dist\AudioLan.exe -Algorithm SHA256).Hash.ToLower() + "  AudioLan.exe" | Set-Content dist\AudioLan.exe.sha256
 gh release create v1.15.0 dist\AudioLan.exe dist\AudioLan.exe.sha256 --title "AudioLan 1.15.0" --notes "Cambios..."
 ```
 
-La etiqueta (`v1.15.0`) debe coincidir con la versión del `.csproj`.
-
-## Seguridad
-
-- Cada PC genera un **token** aleatorio (`%APPDATA%\AudioLan\token.txt`) que se exige para cualquier acción. Quien tenga el token de una PC puede controlar su volumen y música y actualizarla; trátalo como una contraseña.
-- El control de escritorio pide **confirmación** en la PC controlada, con un aviso visible mientras dura. La opción *Aceptar control sin preguntar* (Ajustes → Remoto) existe para PCs sin nadie delante y no debería activarse en otras.
-- El control de ventanas de administrador instala un componente con permisos de sistema en `Archivos de programa`. Solo atiende a este mismo programa (mismo contenido) a través de un canal local restringido al usuario de la sesión. Después de actualizar AudioLan hay que reactivarlo desde Ajustes.
-- Quien pueda publicar una release en el repositorio puede ejecutar código en las PCs que se actualicen desde GitHub: protege la cuenta con verificación en dos pasos.
-- El tráfico no está cifrado: está pensado para una red local de confianza. No lo expongas a internet.
-
-## Limitaciones
-
-- Solo Windows y solo red local.
-- El control de escritorio no ve la pantalla de bloqueo ni de inicio de sesión, y captura el monitor elegido (no el cursor).
-- El portapapeles compartido es solo texto (hasta 1 MB).
-- El ejecutable no está firmado: Windows SmartScreen puede avisar la primera vez.
-
-## Estructura
+### Estructura
 
 | Archivo | Contenido |
 |---|---|
-| `Program.cs` | Agente HTTP y arranque |
-| `Audio.cs`, `Dsp.cs` | Emisor/receptor de audio y procesado |
+| `Program.cs` | Agente HTTP, API y arranque |
+| `Audio.cs`, `Dsp.cs` | Emisor y receptor de audio, servidor de audio, procesado |
 | `AudioControl.cs` | Volumen, música (SMTC) y volumen por aplicación |
 | `Desktop.cs`, `DesktopViewer.cs`, `Helper.cs` | Control de escritorio y componente de administrador |
 | `MainForm.cs`, `SettingsForm.cs`, `Ui.cs`, `Tray.cs` | Interfaz y bandeja |
@@ -112,4 +179,6 @@ La etiqueta (`v1.15.0`) debe coincidir con la versión del `.csproj`.
 | `Installer.cs`, `Update.cs` | Instalación y actualizaciones |
 | `Peers.cs`, `Settings.cs`, `ApiClient.cs` | Equipos vinculados, ajustes y cliente local |
 
-Depende de [NAudio](https://github.com/naudio/NAudio) para WASAPI.
+## Créditos
+
+Usa [NAudio](https://github.com/naudio/NAudio) para WASAPI.
