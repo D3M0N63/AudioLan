@@ -9,6 +9,7 @@
 [![Release](https://img.shields.io/github/v/release/D3M0N63/AudioLan?style=flat-square&color=f5a33c)](https://github.com/D3M0N63/AudioLan/releases/latest)
 ![Plataforma](https://img.shields.io/badge/plataforma-Windows%2010%20%7C%2011-1f2937?style=flat-square)
 ![.NET](https://img.shields.io/badge/.NET-8-512bd4?style=flat-square)
+[![Licencia](https://img.shields.io/badge/licencia-MIT-green?style=flat-square)](LICENSE)
 ![Red](https://img.shields.io/badge/red-solo%20LAN-1f2937?style=flat-square)
 
 [Descargar](https://github.com/D3M0N63/AudioLan/releases/latest) · [Funciones](#funciones) · [Instalación](#instalación) · [Seguridad](#seguridad) · [Compilar](#compilar-desde-el-código)
@@ -178,6 +179,10 @@ gh release create v1.15.0 dist\AudioLan.exe dist\AudioLan.exe.sha256 --title "Au
 | `Hotkeys.cs`, `HotkeyCombo.cs` | Atajos globales |
 | `Installer.cs`, `Update.cs` | Instalación y actualizaciones |
 | `Peers.cs`, `Settings.cs`, `ApiClient.cs` | Equipos vinculados, ajustes y cliente local |
+
+## Licencia
+
+Distribuido bajo la [licencia MIT](LICENSE).
 
 ## Créditos
 
