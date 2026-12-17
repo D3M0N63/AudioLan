@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>AudioLan</RootNamespace>
+    <AssemblyName>audiolan</AssemblyName>
+    <Version>1.15.0</Version>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <EnableDefaultContentItems>false</EnableDefaultContentItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Código común con la versión de Windows -->
+    <Compile Include="..\Peers.cs" Link="Shared\Peers.cs" />
+    <Compile Include="..\Settings.cs" Link="Shared\Settings.cs" />
+    <Compile Include="..\Update.cs" Link="Shared\Update.cs" />
+    <Compile Include="..\ApiClient.cs" Link="Shared\ApiClient.cs" />
+    <AvaloniaResource Include="Assets\icon.png" />
+    <PackageReference Include="Avalonia" Version="11.2.3" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.2.3" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.2.3" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.2.3" />
+  </ItemGroup>
+</Project>

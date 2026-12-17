@@ -60,6 +60,38 @@ AudioLan.exe --install [--silent] [--no-autostart] [--no-shortcuts] [--no-start]
 AudioLan.exe --uninstall [--silent] [--delete-data] [--firewall]
 ```
 
+## Instalación en Debian y derivados
+
+Hay una versión nativa para Linux (Debian 12 o más nuevo, Ubuntu y derivados, 64 bits) que se entiende con las PCs Windows por el mismo protocolo: se ven, se vinculan y comparten audio entre sí.
+
+```bash
+sudo apt install ./audiolan_1.15.0_amd64.deb      # instala también pulseaudio-utils y playerctl
+audiolan                                         # o búscalo en el menú de aplicaciones
+```
+
+Usa PulseAudio o PipeWire (con `pipewire-pulse`) para el sonido y `playerctl` para la música (Spotify, VLC, navegadores...). Abre los puertos si usas cortafuegos: `sudo ufw allow 5055/tcp && sudo ufw allow 5058/tcp && sudo ufw allow 5056/udp`.
+
+| | Windows | Debian |
+|---|---|---|
+| Volumen, silencio y música | Sí | Sí |
+| Volumen por aplicación | Sí | Sí |
+| Escuchar el audio de otra PC y servidor de audio | Sí | Sí |
+| Ventana con bandeja e inicio con la sesión | Sí | Sí |
+| Controlar el escritorio de otra PC | Sí | No (de momento) |
+| Atajos globales de teclado | Sí | No |
+| Actualizar desde la propia app | Sí | No: instala el `.deb` nuevo |
+
+Sin ventana (servidor o mini-PC): `audiolan --no-gui`. En GNOME la bandeja necesita la extensión *AppIndicator*; sin ella, abre AudioLan desde el menú de aplicaciones.
+
+Compilar el paquete (desde Windows o Linux, con el SDK de .NET 8):
+
+```bash
+cd linux
+dotnet publish -c Release -r linux-x64 --self-contained -p:DebugType=none -o publish
+python3 build-deb.py publish audiolan_1.15.0_amd64.deb
+audiolan --selftest      # comprueba los lectores de pactl y playerctl
+```
+
 ## Uso
 
 Cada equipo vinculado tiene una tarjeta con sus controles:
@@ -151,7 +183,7 @@ AudioLan está pensado para **redes locales de confianza**.
 
 ## Limitaciones
 
-- Solo Windows y solo red local.
+- Solo red local. La versión de Debian aún no controla el escritorio ni tiene atajos globales, y no se ha probado en todas las distribuciones.
 - El control de escritorio no muestra la pantalla de bloqueo ni la de inicio de sesión.
 - El portapapeles compartido es solo texto (hasta 1 MB).
 - El ejecutable no está firmado.
@@ -188,7 +220,8 @@ gh release create v1.15.0 dist\AudioLan.exe dist\AudioLan.exe.sha256 --title "Au
 | `MainForm.cs`, `SettingsForm.cs`, `Ui.cs`, `Tray.cs` | Interfaz y bandeja |
 | `Hotkeys.cs`, `HotkeyCombo.cs` | Atajos globales |
 | `Installer.cs`, `Update.cs` | Instalación y actualizaciones |
-| `Peers.cs`, `Settings.cs`, `ApiClient.cs` | Equipos vinculados, ajustes y cliente local |
+| `Peers.cs`, `Settings.cs`, `ApiClient.cs` | Equipos vinculados, ajustes y cliente local (compartidos con Linux) |
+| `linux/` | Versión para Debian: agente, audio con PulseAudio/PipeWire, interfaz Avalonia y `build-deb.py` |
 
 ## Licencia
 

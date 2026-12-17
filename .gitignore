@@ -5,3 +5,5 @@ dist/
 *.log
 *.user
 .vs/
+publish/
+*.deb
