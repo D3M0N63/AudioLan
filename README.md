@@ -18,6 +18,10 @@
 
 ---
 
+<p align="center">
+  <img src="docs/main.png" width="360" alt="Ventana principal de AudioLan con tres equipos">
+</p>
+
 ## Para qué sirve
 
 Tienes varias PCs en casa u oficina y unos auriculares conectados a una sola. AudioLan te deja **oír en esos auriculares lo que suena en las demás**, subir o bajar el volumen de cualquiera, pausar su música y, si hace falta, **controlar su escritorio** como con AnyDesk, todo dentro de tu red local y sin cuentas ni servidores.
@@ -88,6 +92,12 @@ Al conectar, la PC controlada muestra una petición que hay que aceptar (se rech
 Se pueden cambiar en **Ajustes → Atajos**.
 
 ### Ajustes
+
+<p align="center">
+  <img src="docs/settings-audio.png" width="260" alt="Ajustes de audio">
+  <img src="docs/settings-atajos.png" width="260" alt="Atajos de teclado">
+  <img src="docs/settings-remoto.png" width="260" alt="Ajustes de control remoto">
+</p>
 
 | Pestaña | Contenido |
 |---|---|
