@@ -1,0 +1,313 @@
+using System.Drawing;
+using System.Windows.Forms;
+
+namespace AudioLan;
+
+public class SettingsForm : Form
+{
+    readonly ApiClient api;
+    readonly Label status;
+    readonly TextButton check, install;
+    string? updateHost;
+    readonly TextButton[] latBtns, gainBtns;
+    readonly Label latHint;
+    readonly Dictionary<string, (Label Desc, TextButton Btn)> hkRows = new();
+    readonly Label hkHint;
+    string? capturingId;
+    readonly TextButton[] muteBtns;
+    bool muteSource = true;
+    bool unattended;
+    readonly TextButton[] unBtns = new TextButton[2];
+    string latency = "normal"; double gain = 1.0;
+    static readonly string[] LatKeys = { "low", "normal", "stable" };
+    static readonly double[] GainVals = { 1.0, 1.5, 2.0 };
+    static readonly string[] LatHints =
+    {
+        "Menor retraso (unos 70 ms). Puede cortarse si el Wi-Fi no es estable.",
+        "Equilibrado (unos 120 ms). Recomendado.",
+        "Sin cortes y mejor calidad (unos 250 ms), pero el sonido llega más tarde que la imagen."
+    };
+
+    public SettingsForm(ApiClient api)
+    {
+        this.api = api;
+        Icon = AppIcon.Window; Text = "Ajustes";
+        FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; MinimizeBox = false; ShowInTaskbar = false;
+        StartPosition = FormStartPosition.CenterParent; ClientSize = new Size(480, 580);
+        BackColor = Theme.Bg; ForeColor = Theme.Text; Font = Theme.F(9.5f);
+
+        var sec = Theme.Lbl("ACTUALIZACIONES", Theme.F(8, FontStyle.Bold), Theme.Muted, Theme.Bg, 20, 6, 300, 18);
+        var card = new RoundPanel { Left = 20, Top = 32, Width = 420, Height = 176 };
+        var ver = Theme.Lbl($"AudioLan {AppInfo.Version.ToString(3)}", Theme.F(12, FontStyle.Bold), Theme.Text, card.Fill, 20, 16, 380, 24);
+        var sub = Theme.Lbl("Busca versiones más nuevas en los equipos vinculados.", Theme.F(9), Theme.Muted, card.Fill, 20, 42, 380, 18);
+        status = Theme.Lbl("", Theme.F(9.5f), Theme.Text, card.Fill, 20, 70, 380, 40);
+        check = new TextButton("Buscar actualizaciones", 190) { Left = 20, Top = 120 };
+        install = new TextButton("Instalar y reiniciar", 170, true) { Left = 220, Top = 120, Visible = false };
+        check.Click += async (_, _) => await Check();
+        install.Click += async (_, _) => await Install();
+        card.Controls.AddRange(new Control[] { ver, sub, status, check, install });
+
+        var sec2 = Theme.Lbl("AUDIO RECIBIDO DE OTRA PC", Theme.F(8, FontStyle.Bold), Theme.Muted, Theme.Bg, 20, 6, 300, 18);
+        var card2 = new RoundPanel { Left = 20, Top = 32, Width = 420, Height = 360 };
+        var t1 = Theme.Lbl("Latencia", Theme.F(10.5f, FontStyle.Bold), Theme.Text, card2.Fill, 20, 16, 200, 22);
+        latBtns = new TextButton[3];
+        var latNames = new[] { "Baja", "Normal", "Estable" };
+        for (int i = 0; i < 3; i++)
+        {
+            int k = i;
+            latBtns[i] = new TextButton(latNames[i], 120) { Left = 20 + i * 128, Top = 44 };
+            latBtns[i].Click += async (_, _) => { latency = LatKeys[k]; ShowSelection(); await Save(); };
+        }
+        latHint = Theme.Lbl("", Theme.F(9), Theme.Muted, card2.Fill, 20, 86, 380, 36);
+        var t2 = Theme.Lbl("Potenciar volumen", Theme.F(10.5f, FontStyle.Bold), Theme.Text, card2.Fill, 20, 132, 250, 22);
+        gainBtns = new TextButton[3];
+        var gainNames = new[] { "100 %", "150 %", "200 %" };
+        for (int i = 0; i < 3; i++)
+        {
+            int k = i;
+            gainBtns[i] = new TextButton(gainNames[i], 120) { Left = 20 + i * 128, Top = 160 };
+            gainBtns[i].Click += async (_, _) => { gain = GainVals[k]; ShowSelection(); await Save(); };
+        }
+        var gainHint = Theme.Lbl("Sube lo que se recibe por encima del 100 % sin que distorsione. Solo afecta a este equipo.", Theme.F(9), Theme.Muted, card2.Fill, 20, 202, 380, 34);
+        var t3 = Theme.Lbl("Silenciar el otro equipo", Theme.F(10.5f, FontStyle.Bold), Theme.Text, card2.Fill, 20, 238, 300, 22);
+        muteBtns = new TextButton[2];
+        var muteNames = new[] { "Sí", "No" };
+        for (int i = 0; i < 2; i++)
+        {
+            bool val = i == 0;
+            muteBtns[i] = new TextButton(muteNames[i], 120) { Left = 20 + i * 128, Top = 266 };
+            muteBtns[i].Click += async (_, _) => { muteSource = val; ShowSelection(); await Save(); };
+        }
+        var muteHint = Theme.Lbl("Mientras escuchas su audio aquí, ese equipo no suena por sus altavoces. Recupera su volumen al dejar de escuchar.", Theme.F(9), Theme.Muted, card2.Fill, 20, 306, 380, 40);
+        card2.Controls.AddRange(new Control[] { t3, muteBtns[0], muteBtns[1], muteHint });
+        card2.Controls.AddRange(new Control[] { t1, latBtns[0], latBtns[1], latBtns[2], latHint, t2, gainBtns[0], gainBtns[1], gainBtns[2], gainHint });
+
+        var sec3 = Theme.Lbl("ATAJOS DE TECLADO", Theme.F(8, FontStyle.Bold), Theme.Muted, Theme.Bg, 20, 6, 300, 18);
+        var card3 = new RoundPanel { Left = 20, Top = 32, Width = 420 };
+        int ry = 14;
+        foreach (var h in HotkeyManager.Status)
+        {
+            var d = Theme.Lbl(h.Desc, Theme.F(9.5f), Theme.Text, card3.Fill, 20, ry + 4, 200, 22);
+            var b = new TextButton("", 172) { Left = 228, Top = ry, Height = 28 };
+            string id = h.Id; b.Click += (_, _) => BeginCapture(id);
+            hkRows[id] = (d, b); card3.Controls.Add(d); card3.Controls.Add(b);
+            ry += 36;
+        }
+        hkHint = Theme.Lbl("", Theme.F(9), Theme.Muted, card3.Fill, 20, ry + 2, 380, 48);
+        var reset = new TextButton("Restablecer atajos", 172) { Left = 20, Top = ry + 56, Height = 28 };
+        reset.Click += (_, _) => { if (capturingId != null) EndCapture(null); SettingsStore.Set(SettingsStore.Current with { Keys = new() }); HotkeyManager.Current?.Register(); RefreshHotkeyRows(); };
+        card3.Controls.Add(hkHint); card3.Controls.Add(reset);
+        card3.Height = ry + 56 + 28 + 16;
+        RefreshHotkeyRows();
+
+        var sec4 = Theme.Lbl("CONTROL REMOTO", Theme.F(8, FontStyle.Bold), Theme.Muted, Theme.Bg, 20, 6, 300, 18);
+        var card4 = new RoundPanel { Left = 20, Top = sec4.Top + 26, Width = 420, Height = 150 };
+        var t4 = Theme.Lbl("Aceptar control sin preguntar", Theme.F(10.5f, FontStyle.Bold), Theme.Text, card4.Fill, 20, 16, 300, 22);
+        var unNames = new[] { "Sí", "No" };
+        for (int i = 0; i < 2; i++)
+        {
+            bool val = i == 0;
+            unBtns[i] = new TextButton(unNames[i], 120) { Left = 20 + i * 128, Top = 44 };
+            unBtns[i].Click += async (_, _) => { unattended = val; ShowSelection(); await Save(); };
+            card4.Controls.Add(unBtns[i]);
+        }
+        var unHint = Theme.Lbl("Pensado para una PC sin monitor o sin nadie delante: quien tenga su token puede ver y controlar esta PC sin aviso. Con «No», aparece una petición que hay que aceptar.", Theme.F(9), Theme.Muted, card4.Fill, 20, 86, 380, 52);
+        card4.Controls.AddRange(new Control[] { t4, unHint });
+
+        var sec5 = Theme.Lbl("ESTE EQUIPO", Theme.F(8, FontStyle.Bold), Theme.Muted, Theme.Bg, 20, 6, 300, 18);
+        var card5 = new RoundPanel { Left = 20, Top = 32, Width = 420, Height = 190 };
+        var pcName = Theme.Lbl(Environment.MachineName, Theme.F(12, FontStyle.Bold), Theme.Text, card5.Fill, 20, 16, 380, 24);
+        var pcInfo = Theme.Lbl("Para vincular otro equipo con este, copia su token y pégalo allí. Si tienes varias PCs, vincúlalas una sola vez en cada sentido.", Theme.F(9), Theme.Muted, card5.Fill, 20, 46, 380, 40);
+        var copyTok = new TextButton("Copiar token de esta PC", 220) { Left = 20, Top = 100 };
+        copyTok.Click += (_, _) =>
+        {
+            try { Clipboard.SetText(File.ReadAllText(Path.Combine(Environment.GetEnvironmentVariable("AUDIOLAN_DATA") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AudioLan"), "token.txt")).Trim()); copyTok.Text = "Token copiado"; }
+            catch { copyTok.Text = "No se pudo copiar"; }
+            copyTok.Invalidate();
+        };
+        var installBtn = new TextButton(Installer.IsInstalledCopy ? "Instalado en este equipo" : "Instalar en este equipo…", 220) { Left = 20, Top = 140, Enabled = Installer.CanOffer };
+        installBtn.Click += (_, _) => Installer.LaunchFromApp();
+        card5.Controls.AddRange(new Control[] { pcName, pcInfo, copyTok, installBtn });
+
+        var sec6 = Theme.Lbl("VENTANAS DE ADMINISTRADOR", Theme.F(8, FontStyle.Bold), Theme.Muted, Theme.Bg, 20, card4.Top + card4.Height + 18, 300, 18);
+        var card6 = new RoundPanel { Left = 20, Top = sec6.Top + 26, Width = 420, Height = 214 };
+        var t6 = Theme.Lbl("Control de ventanas de administrador", Theme.F(10.5f, FontStyle.Bold), Theme.Text, card6.Fill, 20, 16, 380, 22);
+        admStatus = Theme.Lbl("", Theme.F(9.5f, FontStyle.Bold), Theme.Muted, card6.Fill, 20, 42, 380, 20);
+        var admHint = Theme.Lbl("Permite ver y usar los avisos de permisos de Windows (UAC) y los programas de administrador cuando alguien controla esta PC. Instala un componente con permisos de sistema; Windows pide permiso de administrador una vez. Quien pueda controlar esta PC podrá aceptar esos avisos.", Theme.F(9), Theme.Muted, card6.Fill, 20, 68, 380, 80);
+        admBtn = new TextButton("Activar", 190) { Left = 20, Top = 158 };
+        admBtn.Click += (_, _) =>
+        {
+            var st = HelperAdmin.Status();
+            admBusy = true; admBtn.Enabled = false; admStatus.ForeColor = Theme.Muted; admStatus.Text = "Esperando el permiso de Windows…";
+            if (!HelperAdmin.Request(st == "none" || st == "outdated" ? "--install-helper" : "--remove-helper")) { admBusy = false; admBtn.Enabled = true; admStatus.Text = "Cancelado."; return; }
+            admUntil = DateTime.UtcNow.AddSeconds(40);
+        };
+        card6.Controls.AddRange(new Control[] { t6, admStatus, admHint, admBtn });
+        admTimer.Interval = 1000; admTimer.Tick += (_, _) => RefreshAdmin(); admTimer.Start();
+        FormClosed += (_, _) => admTimer.Dispose();
+        RefreshAdmin();
+
+        // Cinco páginas que caben sin desplazamiento; la navegación va arriba.
+        var host = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg };
+        pages = new Panel[5];
+        for (int i = 0; i < 5; i++) { pages[i] = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg, Visible = i == 0 }; host.Controls.Add(pages[i]); }
+        pages[0].Controls.AddRange(new Control[] { sec, card });
+        pages[4].Controls.AddRange(new Control[] { sec4, card4, sec6, card6 });
+        pages[1].Controls.AddRange(new Control[] { sec2, card2 });
+        pages[2].Controls.AddRange(new Control[] { sec3, card3 });
+        pages[3].Controls.AddRange(new Control[] { sec5, card5 });
+        var nav = new Panel { Dock = DockStyle.Top, Height = 62, BackColor = Theme.Bg };
+        var tabNames = new[] { "General", "Audio", "Atajos", "Equipos", "Remoto" };
+        tabs = new TextButton[5];
+        for (int i = 0; i < 5; i++)
+        {
+            int k = i;
+            tabs[i] = new TextButton(tabNames[i], 80) { Left = 20 + i * 85, Top = 14, Primary = i == 0 };
+            tabs[i].Click += (_, _) => ShowPage(k);
+            nav.Controls.Add(tabs[i]);
+        }
+        var bottom = new Panel { Dock = DockStyle.Bottom, Height = 56, BackColor = Theme.Bg };
+        var close = new TextButton("Cerrar", 100) { Left = 360, Top = 12 };
+        close.Click += (_, _) => Close();
+        bottom.Controls.Add(close);
+        Controls.Add(host); Controls.Add(nav); Controls.Add(bottom);
+        ShowSelection();
+        Shown += async (_, _) =>
+        {
+            var cur = await api.GetSettingsAsync();
+            if (cur is not null) { latency = cur.Latency; gain = cur.Gain; muteSource = cur.MuteSource; unattended = cur.Unattended == true; ShowSelection(); }
+        };
+        CancelButton = null;
+    }
+
+    Label admStatus = null!; TextButton admBtn = null!; bool admBusy; DateTime admUntil;
+    readonly System.Windows.Forms.Timer admTimer = new();
+
+    void RefreshAdmin()
+    {
+        var st = HelperAdmin.Status();
+        if (admBusy && (DateTime.UtcNow > admUntil || st == "active" && admBtn.Text == "Activar" || st == "none" && admBtn.Text != "Activar")) admBusy = false;
+        if (admBusy) return;
+        admBtn.Enabled = true;
+        switch (st)
+        {
+            case "active": admStatus.Text = "Activo"; admStatus.ForeColor = Theme.Good; admBtn.Text = "Desactivar"; break;
+            case "starting": admStatus.Text = "Instalado, iniciando…"; admStatus.ForeColor = Theme.Muted; admBtn.Text = "Desactivar"; break;
+            case "outdated": admStatus.Text = "De otra versión: reactívalo para actualizarlo"; admStatus.ForeColor = Theme.Bad; admBtn.Text = "Reactivar"; break;
+            default: admStatus.Text = "Desactivado"; admStatus.ForeColor = Theme.Muted; admBtn.Text = "Activar"; break;
+        }
+        admBtn.Invalidate();
+    }
+
+    Panel[] pages = Array.Empty<Panel>();
+    TextButton[] tabs = Array.Empty<TextButton>();
+
+    void ShowPage(int i)
+    {
+        if (capturingId != null) EndCapture(null);
+        for (int k = 0; k < pages.Length; k++) { pages[k].Visible = k == i; tabs[k].Primary = k == i; tabs[k].Invalidate(); }
+    }
+
+    void RefreshHotkeyRows()
+    {
+        bool conflict = false;
+        foreach (var h in HotkeyManager.Status)
+        {
+            if (!hkRows.TryGetValue(h.Id, out var row)) continue;
+            row.Desc.Text = h.Ok ? h.Desc : h.Desc + " (en uso)";
+            row.Desc.ForeColor = h.Ok ? Theme.Text : Theme.Bad;
+            if (capturingId != h.Id) { row.Btn.Text = HotkeyCombo.Pretty(h.Keys); row.Btn.Primary = false; row.Btn.Invalidate(); }
+            conflict |= !h.Ok;
+        }
+        hkHint.ForeColor = conflict ? Theme.Bad : Theme.Muted;
+        hkHint.Text = conflict
+            ? "Algún atajo lo usa ya otro programa de este equipo. Pulsa su botón y elige otra combinación."
+            : "Pulsa un atajo y escribe la combinación nueva (con Ctrl o Alt). Esc cancela. Actúan sobre el equipo elegido con «Cambiar de equipo».";
+    }
+
+    void BeginCapture(string id)
+    {
+        if (capturingId != null) EndCapture(null);
+        capturingId = id;
+        HotkeyManager.Current?.Unregister();            // para que el atajo actual no se dispare mientras se elige otro
+        var row = hkRows[id].Btn; row.Text = "Pulsa la combinación…"; row.Primary = true; row.Invalidate();
+        hkHint.ForeColor = Theme.Muted; hkHint.Text = "Pulsa Ctrl o Alt junto con otra tecla. Esc cancela.";
+        ActiveControl = null; Focus();
+    }
+
+    void EndCapture(string? combo)
+    {
+        var id = capturingId; capturingId = null;
+        if (id != null && combo != null)
+        {
+            var cur = SettingsStore.Current;
+            var keys = new Dictionary<string, string>(cur.Keys ?? new());
+            keys[id] = combo;
+            SettingsStore.Set(cur with { Keys = keys });
+        }
+        HotkeyManager.Current?.Register();
+        RefreshHotkeyRows();
+    }
+
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        if (capturingId is null) return base.ProcessCmdKey(ref msg, keyData);
+        var key = keyData & Keys.KeyCode; var mods = keyData & Keys.Modifiers;
+        if (key == Keys.Escape && mods == 0) { EndCapture(null); return true; }
+        if (key is Keys.ControlKey or Keys.ShiftKey or Keys.Menu or Keys.LWin or Keys.RWin) return true;   // espera a la tecla principal
+        if ((mods & (Keys.Control | Keys.Alt)) == 0) { hkHint.ForeColor = Theme.Bad; hkHint.Text = "Usa Ctrl o Alt junto con otra tecla para no interferir al escribir."; return true; }
+        EndCapture(HotkeyCombo.Format(mods, key));
+        return true;
+    }
+
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        if (capturingId != null) EndCapture(null);
+        base.OnFormClosing(e);
+    }
+
+    void ShowSelection()
+    {
+        for (int i = 0; i < 3; i++)
+        {
+            latBtns[i].Primary = LatKeys[i] == latency; latBtns[i].Invalidate();
+            gainBtns[i].Primary = Math.Abs(GainVals[i] - gain) < 0.01; gainBtns[i].Invalidate();
+        }
+        unBtns[0].Primary = unattended; unBtns[1].Primary = !unattended; unBtns[0].Invalidate(); unBtns[1].Invalidate();
+        muteBtns[0].Primary = muteSource; muteBtns[1].Primary = !muteSource; muteBtns[0].Invalidate(); muteBtns[1].Invalidate();
+        latHint.Text = LatHints[Math.Max(0, Array.IndexOf(LatKeys, latency))];
+    }
+
+    Task Save() => api.SetSettingsAsync(new AudioSettings(latency, gain, muteSource, null, unattended));
+
+    protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Theme.DarkTitle(Handle); }
+
+    async Task Check()
+    {
+        check.Enabled = false; install.Visible = false; status.ForeColor = Theme.Muted; status.Text = "Buscando…";
+        var u = await api.CheckUpdateAsync();
+        check.Enabled = true;
+        if (u is null) { status.ForeColor = Theme.Bad; status.Text = "El agente local no respondió. Inténtalo otra vez."; return; }
+        if (u.Host is not null)
+        {
+            updateHost = u.Host; status.ForeColor = Theme.Good;
+            status.Text = $"Hay una versión nueva: {u.Version} (tienes {u.Current}).\nSe descargará de {u.Host}.";
+            install.Visible = true;
+        }
+        else if (u.Reachable == 0)
+        {
+            status.ForeColor = Theme.Muted;
+            status.Text = "No hay ningún equipo vinculado en línea para consultar. Vincula o enciende el equipo que tiene la versión nueva.";
+        }
+        else { status.ForeColor = Theme.Good; status.Text = $"Estás al día ({u.Current}). Se consultaron {u.Reachable} equipo(s)."; }
+    }
+
+    async Task Install()
+    {
+        if (updateHost is null) return;
+        check.Enabled = false; install.Enabled = false; status.ForeColor = Theme.Muted; status.Text = "Descargando la actualización…";
+        var (ok, msg) = await api.ApplyUpdateAsync(updateHost);
+        if (ok) { status.ForeColor = Theme.Good; status.Text = "Instalada. AudioLan se reiniciará en unos segundos…"; return; }
+        status.ForeColor = Theme.Bad; status.Text = msg; check.Enabled = true; install.Enabled = true;
+    }
+}
