@@ -65,7 +65,7 @@ async Task<AudioState?> FetchState(Peer p, Action<string>? err = null)
         using var req = new HttpRequestMessage(HttpMethod.Get, p.Url + "/api/state");
         req.Headers.Add("X-Token", p.Token);
         using var r = await http.SendAsync(req);
-        if (!r.IsSuccessStatusCode) { err?.Invoke("token"); return null; }
+        if (!r.IsSuccessStatusCode) { err?.Invoke(r.StatusCode == System.Net.HttpStatusCode.Unauthorized ? "token" : "offline"); return null; }
         return await r.Content.ReadFromJsonAsync<AudioState>();
     }
     catch { err?.Invoke("offline"); return null; }
@@ -91,9 +91,13 @@ api.MapPost("/peers", async (AddPeerReq r) =>
     if (!url.Contains("://")) url = "http://" + url;
     if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != "http") return Results.BadRequest("URL inválida");
     if (uri.IsDefaultPort) url = $"http://{uri.Host}:{port}";
-    var probe = new Peer("", url, r.Token.Trim());
-    var s = await FetchState(probe);
-    if (s is null) return Results.BadRequest("No se pudo conectar o el token es incorrecto");
+    var tok = new string(r.Token.Where(c => !char.IsWhiteSpace(c) && c != '"' && c != '\'').ToArray());     // por si se pegó con espacios, saltos o comillas
+    var probe = new Peer("", url, tok);
+    string? why = null;
+    var s = await FetchState(probe, e => why = e);
+    if (s is null) return Results.BadRequest(why == "token"
+        ? "El token es incorrecto. Copia el token del equipo que quieres vincular (botón «Copiar mi token» en ese equipo), no el de esta PC."
+        : $"No se pudo conectar con {uri.Host}. Comprueba la dirección, que AudioLan esté abierto allí y que el firewall permita los puertos 5055 y 5058 (TCP) y 5056 (UDP).");
     store.Upsert(probe with { Host = s.Host });
     return Results.Ok(new { host = s.Host });
 });
