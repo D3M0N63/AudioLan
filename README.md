@@ -12,7 +12,7 @@ Es una aplicación de escritorio para Windows (C# / .NET 8). No necesita servido
 - **Control de escritorio:** ver y controlar otra PC (ratón, teclado, portapapeles de texto, pantalla completa y elección de monitor), con aviso de permiso en la PC controlada. Funciona también con una PC sin monitor.
 - **Ventanas de administrador (opcional):** un componente que se instala una vez permite ver y usar los avisos de permisos de Windows (UAC) durante el control remoto.
 - **Atajos globales** configurables para volumen, música, cambiar de equipo y escuchar su audio.
-- **Actualizaciones entre tus PCs** desde Ajustes, sin internet.
+- **Actualizaciones** desde Ajustes: busca la última versión publicada en GitHub (Releases) y también en tus otras PCs vinculadas, sin internet.
 - **Instalador por usuario** con asistente, sin permisos de administrador.
 
 ## Cómo funciona
@@ -66,11 +66,27 @@ Para desinstalar, usa *Aplicaciones instaladas* de Windows.
 
 Se pueden cambiar en **Ajustes → Atajos**. En la ventana de control remoto: Ctrl+Alt+F pantalla completa y Ctrl+Alt+1…9 elige monitor.
 
+## Actualizaciones
+
+En **Ajustes → General → Buscar actualizaciones**, la app consulta la última *release* de este repositorio y a las PCs vinculadas, y ofrece la más nueva. La descarga de GitHub solo se acepta si la release incluye `AudioLan.exe` y `AudioLan.exe.sha256`, y si la suma SHA-256 coincide.
+
+Para publicar una versión nueva (mantenedor):
+
+```powershell
+# 1. subir <Version> en AudioLan.csproj y compilar (ver «Compilar»)
+# 2. generar la suma y crear la release
+(Get-FileHash dist\AudioLan.exe -Algorithm SHA256).Hash.ToLower() + "  AudioLan.exe" | Set-Content dist\AudioLan.exe.sha256
+gh release create v1.15.0 dist\AudioLan.exe dist\AudioLan.exe.sha256 --title "AudioLan 1.15.0" --notes "Cambios..."
+```
+
+La etiqueta (`v1.15.0`) debe coincidir con la versión del `.csproj`.
+
 ## Seguridad
 
 - Cada PC genera un **token** aleatorio (`%APPDATA%\AudioLan\token.txt`) que se exige para cualquier acción. Quien tenga el token de una PC puede controlar su volumen y música y actualizarla; trátalo como una contraseña.
 - El control de escritorio pide **confirmación** en la PC controlada, con un aviso visible mientras dura. La opción *Aceptar control sin preguntar* (Ajustes → Remoto) existe para PCs sin nadie delante y no debería activarse en otras.
 - El control de ventanas de administrador instala un componente con permisos de sistema en `Archivos de programa`. Solo atiende a este mismo programa (mismo contenido) a través de un canal local restringido al usuario de la sesión. Después de actualizar AudioLan hay que reactivarlo desde Ajustes.
+- Quien pueda publicar una release en el repositorio puede ejecutar código en las PCs que se actualicen desde GitHub: protege la cuenta con verificación en dos pasos.
 - El tráfico no está cifrado: está pensado para una red local de confianza. No lo expongas a internet.
 
 ## Limitaciones

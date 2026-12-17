@@ -139,9 +139,47 @@ async Task<(Peer Peer, VersionInfo? Info, bool Reachable)> AskVersion(Peer p)
     catch { return (p, null, false); }
 }
 
+// Última versión publicada en GitHub (solo de este repositorio; el .exe debe traer su suma SHA-256).
+const string GhRepo = "D3M0N63/AudioLan";
+const string GhHost = "@github";
+async Task<(Version V, string Url, string Sha)?> GitHubLatest()
+{
+    try
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Get, $"https://api.github.com/repos/{GhRepo}/releases/latest");
+        req.Headers.UserAgent.ParseAdd("AudioLan-updater");
+        req.Headers.Accept.ParseAdd("application/vnd.github+json");
+        using var gh = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
+        using var r = await gh.SendAsync(req);
+        if (!r.IsSuccessStatusCode) return null;
+        using var doc = System.Text.Json.JsonDocument.Parse(await r.Content.ReadAsStringAsync());
+        var root = doc.RootElement;
+        if (root.GetProperty("draft").GetBoolean() || root.GetProperty("prerelease").GetBoolean()) return null;
+        if (!Version.TryParse(root.GetProperty("tag_name").GetString()?.TrimStart('v', 'V'), out var v)) return null;
+        string? exe = null, shaUrl = null;
+        foreach (var a in root.GetProperty("assets").EnumerateArray())
+        {
+            var name = a.GetProperty("name").GetString(); var url = a.GetProperty("browser_download_url").GetString();
+            if (url is null || !url.StartsWith($"https://github.com/{GhRepo}/releases/download/", StringComparison.Ordinal)) continue;
+            if (name == "AudioLan.exe") exe = url; else if (name == "AudioLan.exe.sha256") shaUrl = url;
+        }
+        if (exe is null || shaUrl is null) return null;
+        var sha = (await gh.GetStringAsync(shaUrl)).Trim().Split(' ', '\t', '\r', '\n')[0];
+        return sha.Length == 64 ? (v, exe, sha) : null;
+    }
+    catch { return null; }
+}
+
 api.MapGet("/update/check", async () =>
 {
+    var ghTask = GitHubLatest();
     var res = await Task.WhenAll(store.All().Select(AskVersion));
+    var g = await ghTask;
+    var peerBest = res.Where(x => x.Info is not null && Version.TryParse(x.Info.Version, out var v) && v > AppInfo.Version)
+                      .OrderByDescending(x => Version.Parse(x.Info!.Version)).FirstOrDefault();
+    var peerV = peerBest.Info is null ? null : Version.Parse(peerBest.Info.Version);
+    if (g is { } gl && gl.V > AppInfo.Version && (peerV is null || gl.V >= peerV))
+        return Results.Ok(new UpdateInfo(AppInfo.Version.ToString(3), GhHost, gl.V.ToString(3), res.Count(x => x.Reachable) + 1));
     var best = res.Where(x => x.Info is not null && Version.TryParse(x.Info.Version, out var v) && v > AppInfo.Version)
                   .OrderByDescending(x => Version.Parse(x.Info!.Version)).FirstOrDefault();
     return Results.Ok(new UpdateInfo(AppInfo.Version.ToString(3), best.Peer?.Host,
@@ -152,18 +190,30 @@ api.MapPost("/update/apply", async (ApplyReq r) =>
 {
     var exe = AppInfo.ExePath;
     if (exe is null) return Results.BadRequest("Solo se puede actualizar la versión publicada (el .exe), no la que se ejecuta con dotnet.");
-    var peer = store.Get(r.Host);
-    if (peer is null) return Results.BadRequest("Ese equipo no está vinculado.");
-    var (_, info, reachable) = await AskVersion(peer);
-    if (!reachable) return Results.BadRequest("Ese equipo no responde.");
-    if (info is null || !Version.TryParse(info.Version, out var nv) || nv <= AppInfo.Version) return Results.BadRequest("Ese equipo ya no tiene una versión más nueva.");
+    string dlUrl; string? dlToken = null; string? expectSha;
+    if (r.Host == GhHost)
+    {
+        var g = await GitHubLatest();
+        if (g is not { } gl) return Results.BadRequest("No se pudo consultar GitHub.");
+        if (gl.V <= AppInfo.Version) return Results.BadRequest("Ya tienes la última versión.");
+        dlUrl = gl.Url; expectSha = gl.Sha;
+    }
+    else
+    {
+        var peer = store.Get(r.Host);
+        if (peer is null) return Results.BadRequest("Ese equipo no está vinculado.");
+        var (_, info, reachable) = await AskVersion(peer);
+        if (!reachable) return Results.BadRequest("Ese equipo no responde.");
+        if (info is null || !Version.TryParse(info.Version, out var nv) || nv <= AppInfo.Version) return Results.BadRequest("Ese equipo ya no tiene una versión más nueva.");
+        dlUrl = peer.Url + "/api/update/exe"; dlToken = peer.Token; expectSha = info.Sha256;
+    }
 
     var tmp = exe + ".new";
     try
     {
         using var dl = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
-        using var req = new HttpRequestMessage(HttpMethod.Get, peer.Url + "/api/update/exe");
-        req.Headers.Add("X-Token", peer.Token);
+        using var req = new HttpRequestMessage(HttpMethod.Get, dlUrl);
+        if (dlToken is not null) req.Headers.Add("X-Token", dlToken); else req.Headers.UserAgent.ParseAdd("AudioLan-updater");
         using var resp = await dl.SendAsync(req, HttpCompletionOption.ResponseHeadersRead);
         if (!resp.IsSuccessStatusCode) return Results.BadRequest("No se pudo descargar la actualización.");
         using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write)) await resp.Content.CopyToAsync(fs);
@@ -172,7 +222,7 @@ api.MapPost("/update/apply", async (ApplyReq r) =>
         {
             if (new FileInfo(tmp).Length < 10_000_000 || fs.ReadByte() != 'M' || fs.ReadByte() != 'Z') { File.Delete(tmp); return Results.BadRequest("El archivo descargado no es válido."); }
             fs.Position = 0;
-            if (info.Sha256 is not null && !Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(fs)).Equals(info.Sha256, StringComparison.OrdinalIgnoreCase))
+            if (expectSha is not null && !Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(fs)).Equals(expectSha, StringComparison.OrdinalIgnoreCase))
             { fs.Close(); File.Delete(tmp); return Results.BadRequest("La descarga llegó dañada. Inténtalo de nuevo."); }
         }
     }
