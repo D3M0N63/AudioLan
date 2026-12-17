@@ -46,10 +46,13 @@ El resultado es un único `dist\AudioLan.exe` que no necesita .NET instalado.
 
 ## Instalar y usar
 
-1. Copia `AudioLan.exe` a cada PC. Si lo renombras a `Instalar AudioLan.exe`, al abrirlo muestra un asistente de instalación (o usa `AudioLan.exe --install`). Se instala solo para tu usuario en `%LOCALAPPDATA%\Programs\AudioLan`.
+1. Descarga `AudioLan.exe` de la [última release](https://github.com/D3M0N63/AudioLan/releases/latest) (o compílalo) y cópialo a cada PC. Si lo renombras a `Instalar AudioLan.exe`, al abrirlo muestra un asistente de instalación (o usa `AudioLan.exe --install`). Se instala solo para tu usuario en `%LOCALAPPDATA%\Programs\AudioLan`.
 2. En cada PC, haz clic derecho en el icono de la bandeja y elige **Permitir en el firewall** (pide permiso de administrador una vez).
 3. Vincula las PCs: en la ventana, pega el token de la otra PC (**Copiar mi token** en la otra). Si quieres que todas se vean entre sí, vincúlalas en los dos sentidos.
 4. Usa los botones de cada tarjeta: **Escuchar su audio aquí**, **Controlar su escritorio**, **Usar como servidor de audio**, etc.
+5. Opcional: en **Ajustes → Remoto** puedes activar el control de ventanas de administrador (UAC) y, en una PC sin monitor, *Aceptar control sin preguntar*.
+
+El `.exe` no está firmado: si Windows SmartScreen avisa, comprueba la suma SHA-256 con `AudioLan.exe.sha256` de la release.
 
 Para desinstalar, usa *Aplicaciones instaladas* de Windows.
 
