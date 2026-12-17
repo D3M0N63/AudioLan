@@ -39,7 +39,7 @@ public class SettingsWindow : Window
         Background = T.Bg; WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
         latHint.TextWrapping = TextWrapping.Wrap; latHint.TextTrimming = TextTrimming.None;
-        var audio = T.CardBox(new StackPanel { Spacing = 6, Children =
+        var audio = T.CardBox(new StackPanel { Spacing = 8, Children =
         {
             T.Label("Latencia", 14, FontWeight.Bold),
             Seg(latBtns, new[] { ("low", "Baja"), ("normal", "Normal"), ("stable", "Estable") }, v => { latency = v; Save(); Paint(); }),
@@ -91,20 +91,16 @@ public class SettingsWindow : Window
     static Control Seg(Dictionary<string, Button> store, (string Key, string Text)[] items, Action<string> pick)
     {
         var g = new UniformGrid { Columns = items.Length };
-        foreach (var (k, t) in items)
-        {
-            var b = T.Btn(t, false, 38); b.Margin = new Thickness(0, 0, 6, 0); b.Click += (_, _) => pick(k);
-            store[k] = b; g.Children.Add(b);
-        }
-        return g;
+        foreach (var (k, t) in items) { var b = T.SegBtn(t); b.Click += (_, _) => pick(k); store[k] = b; g.Children.Add(b); }
+        return T.SegBox(g);
     }
 
     void Paint()
     {
-        foreach (var (k, b) in latBtns) T.Style(b, k == latency);
-        foreach (var (k, b) in gainBtns) T.Style(b, Math.Abs(double.Parse(k, System.Globalization.CultureInfo.InvariantCulture) - gain) < 0.01);
-        foreach (var (k, b) in muteBtns) T.Style(b, (k == "1") == muteSource);
-        foreach (var (k, b) in autoBtns) T.Style(b, (k == "1") == Autostart.Enabled);
+        foreach (var (k, b) in latBtns) T.SegStyle(b, k == latency);
+        foreach (var (k, b) in gainBtns) T.SegStyle(b, Math.Abs(double.Parse(k, System.Globalization.CultureInfo.InvariantCulture) - gain) < 0.01);
+        foreach (var (k, b) in muteBtns) T.SegStyle(b, (k == "1") == muteSource);
+        foreach (var (k, b) in autoBtns) T.SegStyle(b, (k == "1") == Autostart.Enabled);
         latHint.Text = latency switch { "low" => "Poco retraso (unos 60 ms); puede cortarse si la red va justa.", "stable" => "Más margen (unos 250 ms): sonido continuo aunque la red falle un poco.", _ => "Equilibrado (unos 120 ms). Recomendado." };
     }
 

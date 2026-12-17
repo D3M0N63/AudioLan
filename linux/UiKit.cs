@@ -28,7 +28,7 @@ public static class T
     public const string Play = "M8,5 L19,12 L8,19 Z", Pause = "M7,5 H11 V19 H7 Z M13,5 H17 V19 H13 Z",
         Prev = "M6,5 H8 V19 H6 Z M20,5 V19 L9,12 Z", Next = "M16,5 H18 V19 H16 Z M4,5 L15,12 L4,19 Z",
         Speaker = "M3,9 H7 L12,5 V19 L7,15 H3 Z", Waves = "M15,9 Q17.5,12 15,15 M17.5,6.5 Q22,12 17.5,17.5",
-        Cross = "M15,9 L21,15 M21,9 L15,15", Close = "M6,6 L18,18 M18,6 L6,18";
+        SpeakerOn = "M3,9 H7 L12,5 V19 L7,15 H3 Z M15.5,9 Q18,12 15.5,15 M18.5,6.5 Q22.5,12 18.5,17.5", SpeakerOff = "M3,9 H7 L12,5 V19 L7,15 H3 Z M16,9.5 L22,14.5 M22,9.5 L16,14.5", Cross = "M15,9 L21,15 M21,9 L15,15", Close = "M6,6 L18,18 M18,6 L6,18";
 
     public static TextBlock Label(string text, double size = 13, FontWeight? weight = null, IBrush? brush = null) =>
         new() { Text = text, FontSize = size, FontWeight = weight ?? FontWeight.Normal, Foreground = brush ?? Text, TextTrimming = TextTrimming.CharacterEllipsis };
@@ -80,16 +80,47 @@ public static class T
         Background = Card, BorderBrush = Edge, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), Padding = new Thickness(pad), Child = content
     };
 
+    // Control de volumen: pista gruesa con relleno ámbar y tirador completo (el alto mínimo evita que se corte).
     public static Slider Slide(double max = 100) => new()
     {
-        Minimum = 0, Maximum = max, Height = 28, VerticalAlignment = VerticalAlignment.Center, Foreground = Accent,
+        Minimum = 0, Maximum = max, MinHeight = 34, Height = 34, VerticalAlignment = VerticalAlignment.Center, Foreground = Accent,
         Resources =
         {
+            ["SliderTrackThemeHeight"] = 6.0, ["SliderHorizontalThumbWidth"] = 18.0, ["SliderHorizontalThumbHeight"] = 18.0,
             ["SliderTrackValueFill"] = Accent, ["SliderTrackValueFillPointerOver"] = AccentHover, ["SliderTrackValueFillPressed"] = AccentHover,
-            ["SliderTrackFill"] = B("#262A32"), ["SliderTrackFillPointerOver"] = B("#262A32"), ["SliderTrackFillPressed"] = B("#262A32"),
-            ["SliderThumbBackground"] = Accent, ["SliderThumbBackgroundPointerOver"] = AccentHover, ["SliderThumbBackgroundPressed"] = AccentHover
+            ["SliderTrackValueFillDisabled"] = Accent,
+            ["SliderTrackFill"] = B("#2A2E36"), ["SliderTrackFillPointerOver"] = B("#2A2E36"), ["SliderTrackFillPressed"] = B("#2A2E36"),
+            ["SliderThumbBackground"] = B("#F5F6F8"), ["SliderThumbBackgroundPointerOver"] = Brushes.White, ["SliderThumbBackgroundPressed"] = Brushes.White,
+            ["SliderContainerBackground"] = Brushes.Transparent, ["SliderContainerBackgroundPointerOver"] = Brushes.Transparent, ["SliderContainerBackgroundPressed"] = Brushes.Transparent
         }
     };
+
+    // Botón de un control segmentado: el elegido va en ámbar, el resto transparente.
+    public static void SegStyle(Button b, bool on)
+    {
+        b.Background = on ? Accent : Transparent; b.Foreground = on ? AccentText : Muted; b.BorderThickness = new Thickness(0);
+        b.Resources["ButtonBackgroundPointerOver"] = on ? AccentHover : Hover; b.Resources["ButtonForegroundPointerOver"] = on ? AccentText : Text;
+        b.Resources["ButtonBackgroundPressed"] = on ? AccentHover : Hover; b.Resources["ButtonForegroundPressed"] = on ? AccentText : Text;
+    }
+
+    public static Button SegBtn(string text) => new()
+    {
+        Content = text, Height = 34, CornerRadius = new CornerRadius(8), FontSize = 13, FontWeight = FontWeight.SemiBold, Margin = new Thickness(2),
+        HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
+        Cursor = new Cursor(StandardCursorType.Hand), Background = Transparent, BorderThickness = new Thickness(0)
+    };
+
+    public static Border SegBox(Control inner) => new() { Background = Field, BorderBrush = Edge, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(2), Child = inner };
+
+    // Botón de texto sin marco, para acciones secundarias.
+    public static void Ghost(Button b)
+    {
+        b.Background = Transparent; b.Foreground = Muted; b.BorderThickness = new Thickness(0);
+        b.Resources["ButtonBackgroundPointerOver"] = Field; b.Resources["ButtonForegroundPointerOver"] = Text;
+        b.Resources["ButtonBackgroundPressed"] = Field; b.Resources["ButtonForegroundPressed"] = Text;
+    }
+
+    public static Border Dot(IBrush b, double size = 8) => new() { Width = size, Height = size, CornerRadius = new CornerRadius(size / 2), Background = b, VerticalAlignment = VerticalAlignment.Center };
 
     public static TextBox Input(string hint) => new()
     {

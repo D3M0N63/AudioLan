@@ -65,8 +65,13 @@ AudioLan.exe --uninstall [--silent] [--delete-data] [--firewall]
 
 Hay una versión nativa para Linux (Debian 12 o más nuevo, Ubuntu y derivados, 64 bits) que se entiende con las PCs Windows por el mismo protocolo: se ven, se vinculan y comparten audio entre sí.
 
+<p align="center">
+  <img src="docs/linux-main.png" width="340" alt="AudioLan en Debian: ventana principal">
+  <img src="docs/linux-settings.png" width="300" alt="AudioLan en Debian: ajustes">
+</p>
+
 ```bash
-sudo apt install ./audiolan_1.15.1_amd64.deb      # instala también pulseaudio-utils y playerctl
+sudo apt install ./audiolan_1.15.2_amd64.deb      # instala también pulseaudio-utils y playerctl
 audiolan                                         # o búscalo en el menú de aplicaciones
 ```
 
@@ -89,7 +94,7 @@ Compilar el paquete (desde Windows o Linux, con el SDK de .NET 8):
 ```bash
 cd linux
 dotnet publish -c Release -r linux-x64 --self-contained -p:DebugType=none -o publish
-python3 build-deb.py publish audiolan_1.15.1_amd64.deb
+python3 build-deb.py publish audiolan_1.15.2_amd64.deb
 audiolan --selftest      # comprueba los lectores de pactl y playerctl
 ```
 
@@ -207,10 +212,10 @@ El resultado es un único `dist\AudioLan.exe`.
 # 1. Sube <Version> en AudioLan.csproj y compila
 # 2. Genera la suma y crea la release (la etiqueta debe coincidir con la versión)
 (Get-FileHash dist\AudioLan.exe -Algorithm SHA256).Hash.ToLower() + "  AudioLan.exe" | Set-Content dist\AudioLan.exe.sha256
-gh release create v1.15.1 dist\AudioLan.exe dist\AudioLan.exe.sha256 --title "AudioLan 1.15.1" --notes "Cambios..."
+gh release create v1.15.2 dist\AudioLan.exe dist\AudioLan.exe.sha256 --title "AudioLan 1.15.2" --notes "Cambios..."
 
 # 3. Opcional: compilar el paquete de Debian (ver su sección) y adjuntarlo
-gh release upload v1.15.1 linux/audiolan_1.15.1_amd64.deb
+gh release upload v1.15.2 linux/audiolan_1.15.2_amd64.deb
 ```
 
 Las PCs Windows solo miran `AudioLan.exe` y su `.sha256`; el `.deb` no afecta a sus actualizaciones.

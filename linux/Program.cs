@@ -4,6 +4,9 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using AudioLan;
 
+if (args.Contains("--selftest")) return SelfTest.Run();
+if (args.Contains("--version")) { Console.WriteLine(AppInfo.Version.ToString(3)); return 0; }
+
 // ---- Datos y token (igual que en Windows, pero en ~/.config/audiolan) ----
 var dataDir = Environment.GetEnvironmentVariable("AUDIOLAN_DATA")
     ?? Path.Combine(Environment.GetEnvironmentVariable("XDG_CONFIG_HOME") is { Length: > 0 } x ? x : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config"), "audiolan");
@@ -17,9 +20,6 @@ if (!File.Exists(tokenFile))
 var token = File.ReadAllText(tokenFile).Trim();
 int port = int.TryParse(Environment.GetEnvironmentVariable("AUDIOLAN_PORT"), out var envPort) ? envPort : 5055;
 bool noGui = args.Contains("--no-gui");
-
-if (args.Contains("--selftest")) return SelfTest.Run();
-if (args.Contains("--version")) { Console.WriteLine(AppInfo.Version.ToString(3)); return 0; }
 
 // ---- Una sola instancia: si ya hay una, la muestra y sale ----
 try

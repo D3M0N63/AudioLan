@@ -19,7 +19,7 @@ class AppRow : Grid
     {
         Id = id; this.host = host; this.api = api; this.refresh = refresh;
         ColumnDefinitions = new ColumnDefinitions("32,150,*,40"); Height = 40; Margin = new Thickness(0, 2);
-        mute = T.IconBtn(T.Speaker, 28);
+        mute = T.IconBtn(T.SpeakerOn, 28, false, true);
         mute.Click += async (_, _) => { await api.PostAsync(host, "apps/mute", new { id, muted = !muted }); await refresh(); };
         name = T.Label("", 12.5); name.VerticalAlignment = VerticalAlignment.Center; name.Margin = new Thickness(6, 0, 8, 0);
         vol = T.Slide(); vol.VerticalAlignment = VerticalAlignment.Center;
@@ -38,7 +38,7 @@ class AppRow : Grid
     public void Apply(AppSession a)
     {
         name.Text = a.Name; muted = a.Muted;
-        T.SetIcon(mute, T.Speaker, a.Muted ? T.Bad : T.Text, 28);
+        mute.Content = T.Icon(a.Muted ? T.SpeakerOff : T.SpeakerOn, a.Muted ? T.Bad : T.Text, 16, true);
         vol.Opacity = a.Muted ? 0.45 : 1;
         if ((DateTime.UtcNow - touched).TotalSeconds > 1.2) { updating = true; vol.Value = Math.Clamp(a.Volume, 0, 100); updating = false; vv.Text = a.Volume.ToString(); }
     }
@@ -48,10 +48,11 @@ class PcCard : Border
 {
     public readonly string? Host;
     readonly ApiClient api; readonly Func<Task> refresh;
-    readonly TextBlock title, sub, vv, pill;
-    readonly Border pillBox;
+    readonly TextBlock title, sub, vv, pillText;
+    readonly Border pillBox, pillDot, cover;
+    readonly Avalonia.Controls.Shapes.Path note;
     readonly Button prev, play, next, mute, remove, listenBtn, srvBtn, appsBtn;
-    readonly Slider vol; readonly StackPanel playback, appsPanel; readonly TextBlock appsMsg;
+    readonly Slider vol; readonly Grid controls, actions; readonly StackPanel appsPanel; readonly TextBlock appsMsg;
     readonly Dictionary<string, AppRow> rows = new();
     public Func<bool, Task>? OnServer;
     bool isServer, muted, listeningHere, expanded, updating;
@@ -60,32 +61,41 @@ class PcCard : Border
     public PcCard(string? host, string displayName, ApiClient api, Func<Task> refresh, Func<string, Task<bool>> confirmRemove)
     {
         Host = host; this.api = api; this.refresh = refresh;
-        Background = T.Card; BorderBrush = T.Edge; BorderThickness = new Thickness(1); CornerRadius = new CornerRadius(14); Padding = new Thickness(20, 16, 20, 16);
-        Margin = new Thickness(0, 0, 0, 12);
+        Background = T.Card; BorderBrush = T.Edge; BorderThickness = new Thickness(1); CornerRadius = new CornerRadius(16); Padding = new Thickness(20, 18, 20, 14);
+        Margin = new Thickness(0, 0, 0, 14);
 
-        // Cabecera: nombre, etiqueta, estado y botón de desvincular
-        var head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*,Auto,Auto"), Height = 30 };
-        var nm = T.Label(displayName, 15, FontWeight.Bold); nm.VerticalAlignment = VerticalAlignment.Center;
-        var tag = T.Label(host is null ? "ESTA PC" : "", 10, FontWeight.Bold, T.Muted); tag.VerticalAlignment = VerticalAlignment.Center; tag.Margin = new Thickness(8, 2, 0, 0);
-        pill = T.Label("", 12, FontWeight.Normal, T.Muted); pill.TextTrimming = TextTrimming.None;
-        pillBox = new Border { Background = T.Field, CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 4), Child = pill, VerticalAlignment = VerticalAlignment.Center };
-        remove = T.IconBtn(T.Close, 26, false, true); remove.IsVisible = host is not null; remove.Margin = new Thickness(6, 0, -8, 0);
-        remove.Content = T.Icon(T.Close, T.Muted, 10, true);
+        // Cabecera: nombre y etiqueta a la izquierda; estado y desvincular a la derecha
+        var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), MinHeight = 30 };
+        var nm = T.Label(displayName, 16, FontWeight.Bold); nm.VerticalAlignment = VerticalAlignment.Center;
+        var tag = new Border { Background = T.Field, CornerRadius = new CornerRadius(6), Padding = new Thickness(7, 2), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
+            IsVisible = host is null, Child = T.Label("ESTA PC", 10, FontWeight.Bold, T.Muted) };
+        var left = new StackPanel { Orientation = Orientation.Horizontal, Children = { nm, tag } };
+        pillDot = T.Dot(T.Muted); pillText = T.Label("", 12.5, FontWeight.Medium, T.Muted); pillText.TextTrimming = TextTrimming.None; pillText.Margin = new Thickness(8, 0, 0, 0);
+        pillBox = new Border { Background = T.Field, BorderBrush = T.Edge, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), Padding = new Thickness(12, 5), VerticalAlignment = VerticalAlignment.Center,
+            Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { pillDot, pillText } } };
+        remove = T.IconBtn(T.Close, 28, false, true); remove.IsVisible = host is not null; remove.Margin = new Thickness(8, 0, -6, 0);
+        remove.Content = T.Icon(T.Close, T.Muted, 11, true);
         remove.Click += async (_, _) => { if (await confirmRemove(host!)) { await api.RemoveAsync(host!); await refresh(); } };
-        Grid.SetColumn(nm, 0); Grid.SetColumn(tag, 1); Grid.SetColumn(pillBox, 3); Grid.SetColumn(remove, 4);
-        head.Children.Add(nm); head.Children.Add(tag); head.Children.Add(pillBox); head.Children.Add(remove);
+        Grid.SetColumn(left, 0); Grid.SetColumn(pillBox, 1); Grid.SetColumn(remove, 2);
+        head.Children.Add(left); head.Children.Add(pillBox); head.Children.Add(remove);
 
-        title = T.Label("", 14); sub = T.Label("", 12, FontWeight.Normal, T.Muted);
-        title.Margin = new Thickness(0, 10, 0, 0); title.TextWrapping = TextWrapping.Wrap; title.TextTrimming = TextTrimming.CharacterEllipsis;
+        // Ahora suena: portada con nota, título y artista
+        note = T.Icon("M9,18 V6 L19,4 V16 M9,18 A2.5,2.5 0 1 1 4,18 A2.5,2.5 0 0 1 9,18 M19,16 A2.5,2.5 0 1 1 14,16 A2.5,2.5 0 0 1 19,16", T.Muted, 24, true);
+        cover = new Border { Width = 54, Height = 54, CornerRadius = new CornerRadius(12), Background = T.Field, BorderBrush = T.Edge, BorderThickness = new Thickness(1), Child = note, VerticalAlignment = VerticalAlignment.Center };
+        title = T.Label("", 15, FontWeight.SemiBold); sub = T.Label("", 12.5, FontWeight.Normal, T.Muted);
+        title.TextWrapping = TextWrapping.Wrap; title.TextTrimming = TextTrimming.CharacterEllipsis; title.MaxHeight = 40;
+        var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2, Margin = new Thickness(14, 0, 0, 0), Children = { title, sub } };
+        var playing = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(0, 14, 0, 0) };
+        Grid.SetColumn(cover, 0); Grid.SetColumn(texts, 1); playing.Children.Add(cover); playing.Children.Add(texts);
 
-        // Controles de reproducción y volumen
-        prev = T.IconBtn(T.Prev, 34); play = T.IconBtn(T.Play, 44, true); next = T.IconBtn(T.Next, 34); mute = T.IconBtn(T.Speaker, 34);
+        // Controles: transporte a la izquierda, volumen ocupa el resto
+        prev = T.IconBtn(T.Prev, 38); play = T.IconBtn(T.Play, 48, true); next = T.IconBtn(T.Next, 38); mute = T.IconBtn(T.SpeakerOn, 38, false, true);
         prev.Click += async (_, _) => { await api.PostAsync(host, "media/prev"); await refresh(); };
         play.Click += async (_, _) => { await api.PostAsync(host, "media/toggle"); await refresh(); };
         next.Click += async (_, _) => { await api.PostAsync(host, "media/next"); await refresh(); };
         mute.Click += async (_, _) => { await api.PostAsync(host, "mute", new { muted = !muted }); await refresh(); };
-        vol = T.Slide(); vol.Margin = new Thickness(6, 0); vol.VerticalAlignment = VerticalAlignment.Center;
-        vv = T.Label("", 13, FontWeight.Bold, T.Muted); vv.Width = 36; vv.TextAlignment = TextAlignment.Right; vv.VerticalAlignment = VerticalAlignment.Center;
+        vol = T.Slide(); vol.Margin = new Thickness(4, 0, 6, 0);
+        vv = T.Label("", 14, FontWeight.Bold, T.Muted); vv.Width = 34; vv.TextAlignment = TextAlignment.Right; vv.TextTrimming = TextTrimming.None;
         vol.ValueChanged += (_, _) =>
         {
             if (updating) return;
@@ -93,27 +103,30 @@ class PcCard : Border
             if ((DateTime.UtcNow - lastSend).TotalMilliseconds > 70) { lastSend = DateTime.UtcNow; _ = api.PostAsync(host, "volume", new { value = (int)vol.Value }); }
         };
         vol.PointerReleased += (_, _) => { touched = DateTime.UtcNow; _ = api.PostAsync(host, "volume", new { value = (int)vol.Value }); };
-        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,Auto,Auto,*,Auto"), Margin = new Thickness(0, 12, 0, 0), Height = 46 };
+        controls = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,Auto,Auto,*,Auto"), Margin = new Thickness(0, 14, 0, 0), MinHeight = 50 };
         var cells = new Control[] { prev, play, next, mute, vol, vv };
-        for (int i = 0; i < cells.Length; i++) { Grid.SetColumn(cells[i], i); row.Children.Add(cells[i]); cells[i].VerticalAlignment = VerticalAlignment.Center; }
-        play.Margin = new Thickness(4, 0); mute.Margin = new Thickness(10, 0, 0, 0);
+        for (int i = 0; i < cells.Length; i++) { Grid.SetColumn(cells[i], i); controls.Children.Add(cells[i]); cells[i].VerticalAlignment = VerticalAlignment.Center; }
+        play.Margin = new Thickness(6, 0); mute.Margin = new Thickness(14, 0, 0, 0);
 
-        listenBtn = T.Btn("Escuchar su audio aquí"); listenBtn.IsVisible = false;
+        // Acciones: escuchar y servidor lado a lado
+        listenBtn = T.Btn("Escuchar su audio aquí", false, 40); listenBtn.IsVisible = false;
         listenBtn.Click += async (_, _) => { if (listeningHere) await api.StopListenAsync(host); else await api.ListenAsync(host!); await refresh(); };
-        srvBtn = T.Btn("Usar como servidor de audio"); srvBtn.IsVisible = false;
+        srvBtn = T.Btn("Usar como servidor de audio", false, 40); srvBtn.IsVisible = false;
         srvBtn.Click += async (_, _) => { if (OnServer is not null) { srvBtn.IsEnabled = false; await OnServer(!isServer); srvBtn.IsEnabled = true; await refresh(); } };
-        appsBtn = T.Btn("Volumen por aplicación  ▾", false, 32); appsBtn.IsVisible = false;
-        appsMsg = T.Label("", 12, FontWeight.Normal, T.Muted); appsMsg.Margin = new Thickness(2, 6);
-        appsPanel = new StackPanel { Margin = new Thickness(0, 6, 0, 0), IsVisible = false, Children = { appsMsg } };
+        actions = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), Margin = new Thickness(0, 12, 0, 0) };
+        listenBtn.Margin = new Thickness(0, 0, 4, 0); srvBtn.Margin = new Thickness(4, 0, 0, 0);
+        Grid.SetColumn(listenBtn, 0); Grid.SetColumn(srvBtn, 1); actions.Children.Add(listenBtn); actions.Children.Add(srvBtn);
+
+        appsBtn = T.Btn("Volumen por aplicación  ▾", false, 34); appsBtn.IsVisible = false; T.Ghost(appsBtn); appsBtn.Margin = new Thickness(0, 6, 0, 0); appsBtn.FontWeight = FontWeight.Medium;
+        appsMsg = T.Label("", 12.5, FontWeight.Normal, T.Muted); appsMsg.Margin = new Thickness(2, 6);
+        appsPanel = new StackPanel { Margin = new Thickness(0, 4, 0, 0), IsVisible = false, Children = { appsMsg } };
         appsBtn.Click += (_, _) =>
         {
             expanded = !expanded; appsBtn.Content = expanded ? "Ocultar aplicaciones  ▴" : "Volumen por aplicación  ▾";
             appsPanel.IsVisible = expanded; if (expanded) _ = RefreshAppsAsync();
         };
 
-        foreach (var b in new[] { listenBtn, srvBtn, appsBtn }) b.Margin = new Thickness(0, 8, 0, 0);
-        playback = new StackPanel { Children = { title, sub, row } };
-        Child = new StackPanel { Children = { head, playback, listenBtn, srvBtn, appsBtn, appsPanel } };
+        Child = new StackPanel { Children = { head, playing, controls, actions, appsBtn, appsPanel } };
     }
 
     public async Task RefreshAppsAsync()
@@ -132,13 +145,13 @@ class PcCard : Border
         }
     }
 
-    void SetPill(string text, IBrush c) { pill.Text = "●  " + text; pill.Foreground = c; }
+    void SetPill(string text, IBrush c) { pillText.Text = text; pillText.Foreground = c == T.Muted ? T.Muted : T.Text; pillDot.Background = c; }
 
     public void Apply(bool online, string? error, AudioState? s, List<ListenState>? listen, bool localIsServer)
     {
         bool up = online && s is not null;
         isServer = s?.AudioServer == true;
-        srvBtn.IsVisible = up; srvBtn.Content = isServer ? "Servidor de audio  ·  Quitar" : "Usar como servidor de audio"; T.Style(srvBtn, isServer);
+        srvBtn.IsVisible = up; srvBtn.Content = isServer ? "Servidor de audio · Quitar" : "Usar como servidor de audio"; T.Style(srvBtn, isServer);
         appsBtn.IsVisible = up; appsPanel.IsVisible = expanded && up;
         var mine = listen?.FirstOrDefault(l => Host is not null && string.Equals(l.Host, Host, StringComparison.OrdinalIgnoreCase));
         listeningHere = mine is not null;
@@ -146,24 +159,30 @@ class PcCard : Border
         listenBtn.IsVisible = up && Host is not null && !isServer;
         listenBtn.IsEnabled = !localIsServer; T.Style(listenBtn, listeningHere);
         listenBtn.Content = localIsServer ? (mine?.State == "connected" ? "Escuchada por este servidor" : "Conectando con el servidor…")
-            : !listeningHere ? "Escuchar su audio aquí" : mine!.State == "connected" ? "Escuchando aquí · Detener" : "Conectando… · Cancelar";
+            : !listeningHere ? "Escuchar su audio aquí" : mine!.State == "connected" ? "Escuchando · Detener" : "Conectando… · Cancelar";
+        // un solo botón visible ocupa todo el ancho
+        Grid.SetColumnSpan(srvBtn, listenBtn.IsVisible ? 1 : 2); Grid.SetColumn(srvBtn, listenBtn.IsVisible ? 1 : 0);
+        srvBtn.Margin = listenBtn.IsVisible ? new Thickness(4, 0, 0, 0) : new Thickness(0);
+        actions.IsVisible = srvBtn.IsVisible || listenBtn.IsVisible;
         if (!up)
         {
             SetPill(error == "token" ? "Token rechazado" : "Sin conexión", T.Bad);
-            title.Foreground = T.Muted; sub.Text = ""; prev.IsVisible = play.IsVisible = next.IsVisible = mute.IsVisible = vol.IsVisible = vv.IsVisible = false;
+            controls.IsVisible = false; cover.Opacity = 0.5; note.Stroke = T.Bad; sub.Text = "";
+            title.Foreground = T.Muted; title.FontWeight = FontWeight.Normal; title.FontSize = 13;
             title.Text = error == "token" ? "Este equipo no acepta el token guardado. Desvincúlalo y vuelve a vincularlo." : "No responde. Comprueba que AudioLan esté abierto allí y el firewall permitido.";
             return;
         }
-        prev.IsVisible = play.IsVisible = next.IsVisible = mute.IsVisible = vol.IsVisible = vv.IsVisible = true;
+        controls.IsVisible = true; cover.Opacity = 1; title.FontWeight = FontWeight.SemiBold; title.FontSize = 15;
         SetPill("En línea", T.Good);
         muted = s!.Muted;
-        T.SetIcon(mute, T.Speaker, s.Muted ? T.Bad : T.Text, 34);
+        mute.Content = T.Icon(s.Muted ? T.SpeakerOff : T.SpeakerOn, s.Muted ? T.Bad : T.Text, 20, true);
         vol.Opacity = s.Muted ? 0.45 : 1;
         if ((DateTime.UtcNow - touched).TotalSeconds > 1.2) { updating = true; vol.Value = Math.Clamp(s.Volume, 0, 100); updating = false; vv.Text = s.Volume.ToString(); }
-        var m = s.Media;
-        play.Content = T.Icon(m?.Status == "Playing" ? T.Pause : T.Play, T.AccentText, 44 * 0.45);
+        var m = s.Media; bool on = m?.Status == "Playing";
+        play.Content = T.Icon(on ? T.Pause : T.Play, T.AccentText, 48 * 0.42);
+        note.Stroke = on ? T.Accent : T.Muted; cover.BorderBrush = on ? T.Accent : T.Edge;
         if (m is null || string.IsNullOrWhiteSpace(m.Title)) { title.Text = "Sin reproducción"; title.Foreground = T.Muted; sub.Text = ""; }
-        else { title.Text = m.Title; title.Foreground = T.Text; sub.Text = string.IsNullOrWhiteSpace(m.Artist) ? "" : m.Artist; }
+        else { title.Text = m.Title; title.Foreground = T.Text; sub.Text = string.IsNullOrWhiteSpace(m.Artist) ? (m.App ?? "") : m.Artist; }
     }
 }
 
@@ -184,18 +203,19 @@ public class MainWindow : Window
     {
         this.api = api;
         Title = $"AudioLan · {Environment.MachineName}"; Icon = new WindowIcon(T.Logo);
-        Width = 580; MinWidth = 460; Height = 860; Background = T.Bg; WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        Width = 580; MinWidth = 460; SizeToContent = SizeToContent.Height; Background = T.Bg; WindowStartupLocation = WindowStartupLocation.CenterScreen;
 
         // Cabecera
-        var logo = new Image { Source = T.Logo, Width = 52, Height = 52 };
-        summary = T.Label("Buscando equipos…", 13, FontWeight.Normal, T.Muted);
-        var titles = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0), Children = { T.Label("AudioLan", 24, FontWeight.Bold), summary } };
-        var settingsBtn = T.Btn("Ajustes", false, 36); settingsBtn.Width = 90; settingsBtn.HorizontalAlignment = HorizontalAlignment.Right;
-        var tokenBtn = T.Btn("Copiar mi token", false, 36); tokenBtn.Width = 150;
+        var logo = new Image { Source = T.Logo, Width = 56, Height = 56 };
+        summary = T.Label("Buscando equipos…", 13, FontWeight.Normal, T.Muted); summary.TextWrapping = TextWrapping.Wrap; summary.TextTrimming = TextTrimming.None;
+        var titles = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0), Children = { T.Label("AudioLan", 26, FontWeight.Bold), summary } };
+        var settingsBtn = T.Btn("", false, 38); settingsBtn.Width = 110; settingsBtn.HorizontalAlignment = HorizontalAlignment.Right;
+        settingsBtn.Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { T.Icon("M12,8.5 A3.5,3.5 0 1 0 12.01,8.5 M12,2.5 V5 M12,19 V21.5 M2.5,12 H5 M19,12 H21.5 M5.3,5.3 L7,7 M17,17 L18.7,18.7 M5.3,18.7 L7,17 M17,7 L18.7,5.3", T.Text, 16, true), new TextBlock { Text = "Ajustes", VerticalAlignment = VerticalAlignment.Center } } };
+        var tokenBtn = T.Btn("Copiar mi token", false, 38); tokenBtn.Width = 150;
         tokenBtn.Click += async (_, _) => { await (GetTopLevel(this)?.Clipboard?.SetTextAsync(UiBridge.Token) ?? Task.CompletedTask); tokenBtn.Content = "Copiado ✓"; await Task.Delay(1500); tokenBtn.Content = "Copiar mi token"; };
         settingsBtn.Click += async (_, _) => await new SettingsWindow(api).ShowDialog(this);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center, Children = { settingsBtn, tokenBtn } };
-        var head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(0, 0, 0, 18) };
+        var head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(2, 0, 0, 20) };
         Grid.SetColumn(logo, 0); Grid.SetColumn(titles, 1); Grid.SetColumn(buttons, 2);
         head.Children.Add(logo); head.Children.Add(titles); head.Children.Add(buttons);
 
@@ -217,17 +237,24 @@ public class MainWindow : Window
         Content = scroll;
 
         timer.Tick += async (_, _) => await Refresh();
-        Opened += async (_, _) => { timer.Start(); scroll.ScrollToHome(); await Refresh(); scroll.ScrollToHome(); };
+        Opened += async (_, _) => { FitMax(); timer.Start(); scroll.ScrollToHome(); await Refresh(); scroll.ScrollToHome(); };
         Closing += (_, e) => { if (!Quitting) { e.Cancel = true; Hide(); timer.Stop(); } };
         Activated += async (_, _) => { if (!timer.IsEnabled) timer.Start(); await Refresh(); };
     }
 
     static void Section(string text, out TextBlock tb)
     {
-        tb = T.Label(text.ToUpperInvariant(), 11, FontWeight.Bold, T.Muted); tb.Margin = new Thickness(2, 18, 0, 10);
+        tb = T.Label(text.ToUpperInvariant(), 11, FontWeight.Bold, T.Muted); tb.Margin = new Thickness(4, 20, 0, 10); tb.TextTrimming = TextTrimming.None;
     }
 
-    public void ShowFront() { Show(); if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal; Activate(); if (!timer.IsEnabled) timer.Start(); _ = Refresh(); }
+    // El alto sigue al contenido, sin pasar del área útil de la pantalla (si no cabe, se desplaza con la rueda y sin barra).
+    void FitMax()
+    {
+        var sc = Screens.ScreenFromWindow(this) ?? Screens.Primary;
+        if (sc is not null) MaxHeight = Math.Max(480, sc.WorkingArea.Height / sc.Scaling - 40);
+    }
+
+    public void ShowFront() { FitMax(); Show(); if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal; Activate(); if (!timer.IsEnabled) timer.Start(); _ = Refresh(); }
 
     async Task<bool> Confirm(string host)
     {
@@ -317,7 +344,7 @@ public class MainWindow : Window
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 10, 0, 0) };
             tok.Margin = new Thickness(0, 0, 8, 0); Grid.SetColumn(tok, 0); Grid.SetColumn(b, 1); row.Children.Add(tok); row.Children.Add(b);
             var card = T.CardBox(new StackPanel { Children = { T.Label(f.Host, 15, FontWeight.Bold), T.Label(f.Url.Replace("http://", ""), 12, FontWeight.Normal, T.Muted), row, m } });
-            card.Margin = new Thickness(0, 0, 0, 12);
+            card.Margin = new Thickness(0, 0, 0, 14); card.CornerRadius = new CornerRadius(16);
             foundCards[f.Host] = card; foundPanel.Children.Add(card);
         }
     }
