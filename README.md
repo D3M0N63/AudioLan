@@ -4,15 +4,15 @@
 
 # AudioLan
 
-**Controla el audio, la música y el escritorio de todas tus PCs con Windows desde una sola ventana.**
+**Controla el audio, la música y el escritorio de todas tus PCs, con Windows o Debian, desde una sola ventana.**
 
 [![Release](https://img.shields.io/github/v/release/D3M0N63/AudioLan?style=flat-square&color=f5a33c)](https://github.com/D3M0N63/AudioLan/releases/latest)
-![Plataforma](https://img.shields.io/badge/plataforma-Windows%2010%20%7C%2011-1f2937?style=flat-square)
+![Plataforma](https://img.shields.io/badge/plataforma-Windows%2010%2F11%20%7C%20Debian%20%2F%20Ubuntu-1f2937?style=flat-square)
 ![.NET](https://img.shields.io/badge/.NET-8-512bd4?style=flat-square)
 [![Licencia](https://img.shields.io/badge/licencia-MIT-green?style=flat-square)](LICENSE)
 ![Red](https://img.shields.io/badge/red-solo%20LAN-1f2937?style=flat-square)
 
-[Descargar](https://github.com/D3M0N63/AudioLan/releases/latest) · [Funciones](#funciones) · [Instalación](#instalación) · [Seguridad](#seguridad) · [Compilar](#compilar-desde-el-código)
+[Descargar](https://github.com/D3M0N63/AudioLan/releases/latest) · [Funciones](#funciones) · [Windows](#instalación-en-windows) · [Debian](#instalación-en-debian-y-derivados) · [Seguridad](#seguridad) · [Compilar](#compilar-desde-el-código)
 
 </div>
 
@@ -26,12 +26,13 @@
 
 Tienes varias PCs en casa u oficina y unos auriculares conectados a una sola. AudioLan te deja **oír en esos auriculares lo que suena en las demás**, subir o bajar el volumen de cualquiera, pausar su música y, si hace falta, **controlar su escritorio** como con AnyDesk, todo dentro de tu red local y sin cuentas ni servidores.
 
-Es una aplicación nativa de Windows (C# / .NET 8) en un único `.exe`. Cada PC ejecuta el mismo programa; las PCs se vinculan entre sí con un token.
+Es una aplicación nativa (C# / .NET 8): un único `.exe` en Windows y un paquete `.deb` en Debian y Ubuntu. Cada PC ejecuta AudioLan; las PCs se vinculan entre sí con un token, y las de Windows y Linux se entienden por el mismo protocolo.
 
 ## Funciones
 
 | | |
 |---|---|
+| **Windows y Debian** | Aplicación nativa para ambos sistemas. En Debian aún no hay control de escritorio ni atajos globales (ver [comparativa](#instalación-en-debian-y-derivados)). |
 | **Panel de equipos** | Volumen, silencio, reproducir/pausar y siguiente/anterior de cualquier PC, más volumen por aplicación. |
 | **Audio compartido** | Una PC reproduce el audio de otra por su salida predeterminada. Opcionalmente la PC de origen se silencia mientras tanto. |
 | **Servidor de audio** | Eliges una PC y esta escucha automáticamente a todas las demás a la vez, sin elegirlas una por una. |
@@ -42,11 +43,11 @@ Es una aplicación nativa de Windows (C# / .NET 8) en un único `.exe`. Cada PC 
 | **Actualizaciones** | Desde GitHub Releases o desde otra de tus PCs, con verificación SHA-256. |
 | **Instalador** | Asistente por usuario, sin permisos de administrador, con desinstalación desde *Aplicaciones instaladas*. |
 
-## Instalación
+## Instalación en Windows
 
-**Requisitos:** Windows 10 u 11 y las PCs en la misma red local. No hace falta instalar .NET.
+**Requisitos:** Windows 10 u 11 y las PCs en la misma red local. No hace falta instalar .NET. Para Debian y Ubuntu, ve a [su sección](#instalación-en-debian-y-derivados).
 
-1. Descarga `AudioLan.exe` de la [última release](https://github.com/D3M0N63/AudioLan/releases/latest).
+1. Descarga `AudioLan.exe` (Windows) de la [última release](https://github.com/D3M0N63/AudioLan/releases/latest).
 2. Ejecútalo en cada PC. Para ver el asistente de instalación, renómbralo a `Instalar AudioLan.exe` o ejecútalo con `--install`. Se instala solo para tu usuario en `%LOCALAPPDATA%\Programs\AudioLan`.
 3. En cada PC, clic derecho en el icono de la bandeja → **Permitir en el firewall** (pide permiso de administrador una vez).
 4. Vincula las PCs: en la ventana, pega el token del otro equipo (**Copiar mi token** en ese equipo). Si quieres que se vean entre todas, vincúlalas en ambos sentidos.
@@ -190,7 +191,7 @@ AudioLan está pensado para **redes locales de confianza**.
 
 ## Compilar desde el código
 
-Requiere el [SDK de .NET 8](https://dotnet.microsoft.com/download/dotnet/8.0).
+Requiere el [SDK de .NET 8](https://dotnet.microsoft.com/download/dotnet/8.0). Abajo, la versión de Windows; la de Debian se compila como se explica [aquí](#instalación-en-debian-y-derivados).
 
 ```powershell
 dotnet publish -c Release -r win-x64 --self-contained `
@@ -207,7 +208,12 @@ El resultado es un único `dist\AudioLan.exe`.
 # 2. Genera la suma y crea la release (la etiqueta debe coincidir con la versión)
 (Get-FileHash dist\AudioLan.exe -Algorithm SHA256).Hash.ToLower() + "  AudioLan.exe" | Set-Content dist\AudioLan.exe.sha256
 gh release create v1.15.0 dist\AudioLan.exe dist\AudioLan.exe.sha256 --title "AudioLan 1.15.0" --notes "Cambios..."
+
+# 3. Opcional: compilar el paquete de Debian (ver su sección) y adjuntarlo
+gh release upload v1.15.0 linux/audiolan_1.15.0_amd64.deb
 ```
+
+Las PCs Windows solo miran `AudioLan.exe` y su `.sha256`; el `.deb` no afecta a sus actualizaciones.
 
 ### Estructura
 
