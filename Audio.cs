@@ -219,8 +219,9 @@ public class AudioReceiver
                 var tmp = new byte[16384]; int have = 0;
                 var dec = opus ? OpusCodecFactory.CreateDecoder(48000, 2) : null;
                 var hdr = new byte[2]; var pk = new byte[1502]; var pcmS = new short[1920];
-                // Diagnóstico del audio por Bluetooth (una línea cada 10 s en desktop.log): paquetes recibidos, hueco máximo entre ellos, cortes del colchón y retraso.
+                // Diagnóstico del audio (una línea cada 10 s en desktop.log): paquetes recibidos, hueco máximo entre ellos, cortes del colchón y retraso.
                 long statT = Stopwatch.GetTimestamp(), lastPkt = statT; int statN = 0, statGap = 0, lastUnder = 0;
+                string kind = opus ? "bluetooth" : "red";
                 while (!ct.IsCancellationRequested)
                 {
                     if (dec is not null)
@@ -229,13 +230,7 @@ public class AudioReceiver
                         int len = hdr[0] | hdr[1] << 8;
                         if (len is 0 or > 1500) throw new IOException("paquete no válido");
                         await DesktopServer.ReadExact(ns, pk, len, ct);
-                        long nowT = Stopwatch.GetTimestamp();
-                        statGap = Math.Max(statGap, (int)((nowT - lastPkt) * 1000 / Stopwatch.Frequency)); lastPkt = nowT; statN++;
-                        if (nowT - statT > 10 * Stopwatch.Frequency)
-                        {
-                            Diag.Log($"audio bluetooth de {src.Host}: {statN / 10.0:0.0} paquetes/s (ideal 50), hueco máximo {statGap} ms, cortes {jitter.Underruns - lastUnder}, colchón {buf.BufferedDuration.TotalMilliseconds:0} ms");
-                            statT = nowT; statN = 0; statGap = 0; lastUnder = jitter.Underruns;
-                        }
+                        statN++;
                         int got = dec.Decode(pk.AsSpan(0, len), pcmS, 960, false);
                         Buffer.BlockCopy(pcmS, 0, tmp, 0, got * 4);
                         buf.AddSamples(tmp, 0, got * 4);
@@ -251,6 +246,13 @@ public class AudioReceiver
                         buf.AddSamples(tmp, 0, whole);
                         Buffer.BlockCopy(tmp, whole, tmp, 0, have - whole); have -= whole;
                     }
+                    }
+                    long nowT = Stopwatch.GetTimestamp();
+                    statGap = Math.Max(statGap, (int)((nowT - lastPkt) * 1000 / Stopwatch.Frequency)); lastPkt = nowT; if (dec is null) statN++;
+                    if (nowT - statT > 10 * Stopwatch.Frequency)
+                    {
+                        Diag.Log($"audio {kind} de {src.Host}: {statN / 10.0:0.0} bloques/s, hueco máximo {statGap} ms, cortes {jitter.Underruns - lastUnder}, colchón {buf.BufferedDuration.TotalMilliseconds:0} ms");
+                        statT = nowT; statN = 0; statGap = 0; lastUnder = jitter.Underruns;
                     }
                     // Si el emisor va más rápido que este equipo, recorta el exceso de una vez (raro) en lugar de acumular retraso.
                     if (buf.BufferedBytes > max * bytesPerMs)
