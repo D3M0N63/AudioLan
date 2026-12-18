@@ -39,7 +39,7 @@ public class SettingsForm : Form
         var sec = Theme.Lbl("ACTUALIZACIONES", Theme.F(8, FontStyle.Bold), Theme.Muted, Theme.Bg, 20, 6, 300, 18);
         var card = new RoundPanel { Left = 20, Top = 32, Width = 420, Height = 176 };
         var ver = Theme.Lbl($"AudioLan {AppInfo.Version.ToString(3)}", Theme.F(12, FontStyle.Bold), Theme.Text, card.Fill, 20, 16, 380, 24);
-        var sub = Theme.Lbl("Busca versiones nuevas en GitHub y en los equipos vinculados.", Theme.F(9), Theme.Muted, card.Fill, 20, 42, 380, 18);
+        var sub = Theme.Lbl("Busca versiones nuevas en GitHub.", Theme.F(9), Theme.Muted, card.Fill, 20, 42, 380, 18);
         status = Theme.Lbl("", Theme.F(9.5f), Theme.Text, card.Fill, 20, 70, 380, 40);
         check = new TextButton("Buscar actualizaciones", 190) { Left = 20, Top = 120 };
         install = new TextButton("Instalar y reiniciar", 170, true) { Left = 220, Top = 120, Visible = false };
@@ -337,15 +337,15 @@ public class SettingsForm : Form
         if (u.Host is not null)
         {
             updateHost = u.Host; status.ForeColor = Theme.Good;
-            status.Text = $"Hay una versión nueva: {u.Version} (tienes {u.Current}).\nSe descargará de {(u.Host == "@github" ? "GitHub" : u.Host)}.";
+            status.Text = $"Hay una versión nueva: {u.Version} (tienes {u.Current}).\nSe descargará de GitHub.";
             install.Visible = true;
         }
         else if (u.Reachable == 0)
         {
             status.ForeColor = Theme.Muted;
-            status.Text = "No se pudo consultar GitHub ni hay equipos vinculados en línea. Revisa tu conexión a internet.";
+            status.Text = "No se pudo consultar GitHub. Revisa tu conexión a internet.";
         }
-        else { status.ForeColor = Theme.Good; status.Text = $"Estás al día ({u.Current}). Fuentes consultadas: {u.Reachable}."; }
+        else { status.ForeColor = Theme.Good; status.Text = $"Estás al día ({u.Current})."; }
     }
 
     async Task Install()

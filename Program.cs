@@ -80,15 +80,23 @@ async Task<AudioState?> FetchState(Peer p, Action<string>? err = null)
     catch { err?.Invoke("offline"); return null; }
 }
 
+// Un equipo por Bluetooth que tarda en responder (apagado, lejos, enlace nuevo) no debe bloquear el panel: se espera poco y, si no
+// llega, se devuelve lo último que se supo mientras la consulta sigue en segundo plano.
+var btLast = new System.Collections.Concurrent.ConcurrentDictionary<string, PeerView>(StringComparer.OrdinalIgnoreCase);
+var btBusy = new System.Collections.Concurrent.ConcurrentDictionary<string, Task<PeerView>>(StringComparer.OrdinalIgnoreCase);
+async Task<PeerView> ViewOf(Peer p)
+{
+    async Task<PeerView> Fetch() { string? error = null; var s = await FetchState(p, e => error = e); return new PeerView(p.Host, s is not null, error, s); }
+    if (p.Bt is null) return await Fetch();
+    var t = btBusy.GetOrAdd(p.Host, k => Task.Run(async () => { try { var v = await Fetch(); btLast[p.Host] = v; return v; } finally { btBusy.TryRemove(p.Host, out Task<PeerView>? _x); } }));
+    if (await Task.WhenAny(t, Task.Delay(1500)) == t) return await t;
+    return btLast.TryGetValue(p.Host, out var old) ? old : new PeerView(p.Host, false, "offline", null);
+}
+
 api.MapGet("/peers", async () =>
 {
     var local = await AudioControl.GetStateAsync();
-    var paired = await Task.WhenAll(store.All().Select(async p =>
-    {
-        string? error = null;
-        var s = await FetchState(p, e => error = e);
-        return new PeerView(p.Host, s is not null, error, s);
-    }));
+    var paired = await Task.WhenAll(store.All().Select(ViewOf));
     var pairedNames = store.All().Select(p => p.Host).ToHashSet(StringComparer.OrdinalIgnoreCase);
     var found = discovery.Active().Where(f => !pairedNames.Contains(f.Host)).ToList();
     var pairedBt = store.All().Where(p => p.Bt is not null).Select(p => p.Bt!.ToUpperInvariant()).ToHashSet();
@@ -139,28 +147,10 @@ api.MapPost("/settings", (AudioSettings s) =>
 });
 api.MapPost("/listen/stop", (StopReq? r) => { if (r?.Host is { Length: > 0 } h) receiver.Stop(h); else receiver.StopAll(); return Results.Ok(); });
 
-// ---- Actualizaciones entre equipos ----
-api.MapGet("/version", () => Results.Ok(new VersionInfo(AppInfo.Version.ToString(), AppInfo.ExeHash)));
-
-api.MapGet("/update/exe", () =>
-{
-    var path = AppInfo.ExePath;
-    if (path is null) return Results.NotFound();
-    return Results.Stream(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete), "application/octet-stream");
-});
-
-async Task<(Peer Peer, VersionInfo? Info, bool Reachable)> AskVersion(Peer p)
-{
-    try
-    {
-        using var req = new HttpRequestMessage(HttpMethod.Get, p.Url + "/api/version");
-        req.Headers.Add("X-Token", p.Token);
-        using var r = await For(p).SendAsync(req);
-        if (!r.IsSuccessStatusCode) return (p, null, true);
-        return (p, await r.Content.ReadFromJsonAsync<VersionInfo>(), true);
-    }
-    catch { return (p, null, false); }
-}
+// ---- Actualizaciones: solo desde GitHub ----
+// Ya no se actualiza entre equipos. Se anuncia 0.0.0 para que las PCs con una versión anterior, que aún preguntan aquí, nunca lo ofrezcan.
+api.MapGet("/version", () => Results.Ok(new VersionInfo("0.0.0.0", null)));
+api.MapGet("/about", () => Results.Ok(new { version = AppInfo.Version.ToString(3), platform = "windows" }));
 
 // Última versión publicada en GitHub (solo de este repositorio; el .exe debe traer su suma SHA-256).
 const string GhRepo = "D3M0N63/AudioLan";
@@ -195,25 +185,16 @@ async Task<(Version V, string Url, string Sha)?> GitHubLatest()
 
 api.MapGet("/update/check", async () =>
 {
-    var ghTask = GitHubLatest();
-    var res = await Task.WhenAll(store.All().Select(AskVersion));
-    var g = await ghTask;
-    var peerBest = res.Where(x => x.Info is not null && Version.TryParse(x.Info.Version, out var v) && v > AppInfo.Version)
-                      .OrderByDescending(x => Version.Parse(x.Info!.Version)).FirstOrDefault();
-    var peerV = peerBest.Info is null ? null : Version.Parse(peerBest.Info.Version);
-    if (g is { } gl && gl.V > AppInfo.Version && (peerV is null || gl.V >= peerV))
-        return Results.Ok(new UpdateInfo(AppInfo.Version.ToString(3), GhHost, gl.V.ToString(3), res.Count(x => x.Reachable) + 1));
-    var best = res.Where(x => x.Info is not null && Version.TryParse(x.Info.Version, out var v) && v > AppInfo.Version)
-                  .OrderByDescending(x => Version.Parse(x.Info!.Version)).FirstOrDefault();
-    return Results.Ok(new UpdateInfo(AppInfo.Version.ToString(3), best.Peer?.Host,
-        best.Info is null ? null : Version.Parse(best.Info.Version).ToString(3), res.Count(x => x.Reachable)));
+    var g = await GitHubLatest();
+    if (g is { } gl && gl.V > AppInfo.Version) return Results.Ok(new UpdateInfo(AppInfo.Version.ToString(3), GhHost, gl.V.ToString(3), 1));
+    return Results.Ok(new UpdateInfo(AppInfo.Version.ToString(3), null, null, g is null ? 0 : 1));
 });
 
 api.MapPost("/update/apply", async (ApplyReq r) =>
 {
     var exe = AppInfo.ExePath;
     if (exe is null) return Results.BadRequest("Solo se puede actualizar la versión publicada (el .exe), no la que se ejecuta con dotnet.");
-    string dlUrl; string? dlToken = null; string? expectSha;
+    string dlUrl; string? expectSha;
     if (r.Host == GhHost)
     {
         var g = await GitHubLatest();
@@ -221,22 +202,14 @@ api.MapPost("/update/apply", async (ApplyReq r) =>
         if (gl.V <= AppInfo.Version) return Results.BadRequest("Ya tienes la última versión.");
         dlUrl = gl.Url; expectSha = gl.Sha;
     }
-    else
-    {
-        var peer = store.Get(r.Host);
-        if (peer is null) return Results.BadRequest("Ese equipo no está vinculado.");
-        var (_, info, reachable) = await AskVersion(peer);
-        if (!reachable) return Results.BadRequest("Ese equipo no responde.");
-        if (info is null || !Version.TryParse(info.Version, out var nv) || nv <= AppInfo.Version) return Results.BadRequest("Ese equipo ya no tiene una versión más nueva.");
-        dlUrl = peer.Url + "/api/update/exe"; dlToken = peer.Token; expectSha = info.Sha256;
-    }
+    else return Results.BadRequest("Solo se puede actualizar desde GitHub.");
 
     var tmp = exe + ".new";
     try
     {
         using var dl = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
         using var req = new HttpRequestMessage(HttpMethod.Get, dlUrl);
-        if (dlToken is not null) req.Headers.Add("X-Token", dlToken); else req.Headers.UserAgent.ParseAdd("AudioLan-updater");
+        req.Headers.UserAgent.ParseAdd("AudioLan-updater");
         using var resp = await dl.SendAsync(req, HttpCompletionOption.ResponseHeadersRead);
         if (!resp.IsSuccessStatusCode) return Results.BadRequest("No se pudo descargar la actualización.");
         using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write)) await resp.Content.CopyToAsync(fs);

@@ -90,15 +90,23 @@ async Task<AudioState?> FetchState(Peer p, Action<string>? err = null)
     catch { err?.Invoke("offline"); return null; }
 }
 
+// Un equipo por Bluetooth que tarda en responder (apagado, lejos, enlace nuevo) no debe bloquear el panel: se espera poco y, si no
+// llega, se devuelve lo último que se supo mientras la consulta sigue en segundo plano.
+var btLast = new System.Collections.Concurrent.ConcurrentDictionary<string, PeerView>(StringComparer.OrdinalIgnoreCase);
+var btBusy = new System.Collections.Concurrent.ConcurrentDictionary<string, Task<PeerView>>(StringComparer.OrdinalIgnoreCase);
+async Task<PeerView> ViewOf(Peer p)
+{
+    async Task<PeerView> Fetch() { string? error = null; var s = await FetchState(p, e => error = e); return new PeerView(p.Host, s is not null, error, s); }
+    if (p.Bt is null) return await Fetch();
+    var t = btBusy.GetOrAdd(p.Host, k => Task.Run(async () => { try { var v = await Fetch(); btLast[p.Host] = v; return v; } finally { btBusy.TryRemove(p.Host, out Task<PeerView>? _x); } }));
+    if (await Task.WhenAny(t, Task.Delay(1500)) == t) return await t;
+    return btLast.TryGetValue(p.Host, out var old) ? old : new PeerView(p.Host, false, "offline", null);
+}
+
 api.MapGet("/peers", async () =>
 {
     var local = await Task.Run(Pulse.GetState);
-    var paired = await Task.WhenAll(store.All().Select(async p =>
-    {
-        string? error = null;
-        var s = await FetchState(p, e => error = e);
-        return new PeerView(p.Host, s is not null, error, s);
-    }));
+    var paired = await Task.WhenAll(store.All().Select(ViewOf));
     var pairedNames = store.All().Select(p => p.Host).ToHashSet(StringComparer.OrdinalIgnoreCase);
     var found = discovery.Active().Where(f => !pairedNames.Contains(f.Host)).ToList();
     var pairedBt = store.All().Where(p => p.Bt is not null).Select(p => p.Bt!.ToUpperInvariant()).ToHashSet();
