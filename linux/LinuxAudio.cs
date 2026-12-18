@@ -80,15 +80,7 @@ public class AudioSender : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
-        var listener = new TcpListener(IPAddress.Any, Port);
-        try { listener.Start(); } catch { return; }
-        using var reg = ct.Register(listener.Stop);
-        while (!ct.IsCancellationRequested)
-        {
-            TcpClient c;
-            try { c = await listener.AcceptTcpClientAsync(ct); } catch { break; }
-            _ = Task.Run(() => Serve(c, ct), ct);
-        }
+        await TcpServe.Run(Port, "audio", c => Serve(c, ct), ct);
     }
 
     internal static async Task<string?> ReadLine(NetworkStream ns, CancellationToken ct)

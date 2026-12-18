@@ -7,7 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>AudioLan</RootNamespace>
     <AssemblyName>audiolan</AssemblyName>
-    <Version>1.20.1</Version>
+    <Version>1.20.2</Version>
     <InvariantGlobalization>true</InvariantGlobalization>
     <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
@@ -21,6 +21,7 @@
     <Compile Include="..\ApiClient.cs" Link="Shared\ApiClient.cs" />
     <Compile Include="..\PairQr.cs" Link="Shared\PairQr.cs" />
     <Compile Include="..\Aliases.cs" Link="Shared\Aliases.cs" />
+    <Compile Include="..\TcpServe.cs" Link="Shared\TcpServe.cs" />
     <AvaloniaResource Include="Assets\icon.png" />
     <PackageReference Include="Avalonia" Version="11.2.3" />
     <PackageReference Include="Avalonia.Desktop" Version="11.2.3" />

@@ -73,7 +73,7 @@ Hay una versión nativa para Linux (Debian 12 o más nuevo, Ubuntu y derivados, 
 </p>
 
 ```bash
-sudo apt install ./audiolan_1.20.1_amd64.deb      # instala también pulseaudio-utils, playerctl, xclip y xrandr
+sudo apt install ./audiolan_1.20.2_amd64.deb      # instala también pulseaudio-utils, playerctl, xclip y xrandr
 audiolan                                         # o búscalo en el menú de aplicaciones
 ```
 
@@ -97,7 +97,7 @@ Compilar el paquete (desde Windows o Linux, con el SDK de .NET 8):
 ```bash
 cd linux
 dotnet publish -c Release -r linux-x64 --self-contained -p:DebugType=none -o publish
-python3 build-deb.py publish audiolan_1.20.1_amd64.deb
+python3 build-deb.py publish audiolan_1.20.2_amd64.deb
 audiolan --selftest      # comprueba los lectores de pactl y playerctl
 ```
 
@@ -109,16 +109,20 @@ Cada equipo vinculado tiene una tarjeta con sus controles:
 - **Usar como servidor de audio** convierte a esa PC en el destino de todas las demás. Solo hay un servidor a la vez.
 - **Controlar su escritorio** abre el visor remoto.
 - **Volumen por aplicación** ajusta cada programa por separado.
+- **Clic en el nombre** de la PC (o un toque en Android) para ponerle un alias. Lo guarda esa PC y se ve igual en todas las demás; su nombre real no cambia. Para cambiarlo desde otra PC, ambas deben tener 1.19.0 o posterior.
+- La tarjeta muestra qué suena: título, artista, álbum, la app y el tiempo.
 
 ### Control de escritorio
 
-Al conectar, la PC controlada muestra una petición que hay que aceptar (se rechaza sola a los 30 s) y, mientras dura la sesión, una barra roja con el botón **Detener**.
+Al conectar, la PC controlada muestra una petición que hay que aceptar (se rechaza sola a los 30 s) y, mientras dura la sesión, una barra roja con el botón **Detener**. La barra se puede ocultar en **Ajustes → Remoto**; en ese caso, quien esté delante de esa PC no se entera de que la controlan.
 
 | Atajo en el visor | Acción |
 |---|---|
 | `Ctrl+Alt+F` | Pantalla completa (en el visor de escritorio remoto; en Android, toca con tres dedos) |
 | `Ctrl+Alt+Q` | Cerrar el visor de escritorio remoto (en Android, el botón Atrás) |
 | `Ctrl+Alt+1…9` | Elegir monitor |
+
+El visor no tiene botones de pantalla completa ni de cerrar; solo aparece el botón **Monitor** arriba cuando la otra PC tiene varias pantallas.
 
 ### Atajos globales por defecto
 
@@ -186,9 +190,9 @@ flowchart LR
 Una app de Android (10 o posterior) con las mismas funciones que la de escritorio, salvo los atajos globales de teclado (no existen en Android):
 
 - **Compartir el audio del celular** con tus PCs: YouTube, TikTok, Facebook, música... lo que suene en el celular se escucha en la PC que elijas.
-- **Panel de PCs**: volumen, silencio, música (anterior / pausa / siguiente), volumen por aplicación y descubrimiento y vinculación de equipos.
+- **Panel de PCs**: volumen, silencio, música (anterior / pausa / siguiente), volumen por aplicación, nombres propios para las PCs y descubrimiento y vinculación de equipos.
 - **Escuchar el audio de las PCs** en el celular (o auriculares conectados a él), con latencia, potenciación de volumen y «usar como servidor de audio».
-- **Escritorio remoto**: ver y controlar una PC con toques, arrastre, clic derecho con pulsación larga, dos dedos para desplazar, teclado, portapapeles, elegir monitor y pantalla completa.
+- **Escritorio remoto**: ver y controlar una PC con toques, arrastre, clic derecho con pulsación larga, dos dedos para desplazar, teclado, portapapeles, elegir monitor y pantalla completa (tres dedos a la vez). Se cierra con el botón Atrás.
 - **Ser controlado**: una PC puede ver la pantalla del celular (con tu permiso en una notificación); para que también pueda tocar y escribir hay que activar el servicio de accesibilidad de AudioLan.
 - **Vincular con QR**: escanea el código que muestran Windows y Debian (cámara, sin teclear nada).
 - **Actualizaciones** desde GitHub con comprobación SHA-256.
