@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace AudioLan;
 
-public record PeersResp(AudioState Local, List<PeerView> Paired, List<Found> Found, List<ListenState>? Listening);
+public record PeersResp(AudioState Local, List<PeerView> Paired, List<Found> Found, List<ListenState>? Listening, List<Found>? BtFound = null);
 
 // Cliente del propio agente local (la ventana habla con el agente por HTTP en localhost).
 public class ApiClient

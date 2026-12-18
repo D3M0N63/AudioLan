@@ -123,23 +123,34 @@ public static class BtTunnel
     }
 
     // ---------- Búsqueda: PCs emparejadas que tienen AudioLan abierto ----------
+    // Se recorren los equipos emparejados que son ordenadores (no auriculares ni móviles) y a cada uno se le pregunta,
+    // en directo, si ofrece el servicio de AudioLan. El filtro de servicios de Windows no sirve: no devuelve nada hasta
+    // que Windows ya conoce el servicio.
+    static string lastScan = "";
     public static async Task<List<BtDevice>> Scan(Guid uuid)
     {
         var res = new List<BtDevice>();
+        string note;
         try
         {
-            var sel = RfcommDeviceService.GetDeviceSelector(RfcommServiceId.FromUuid(uuid));
-            foreach (var info in await DeviceInformation.FindAllAsync(sel))
+            var infos = await DeviceInformation.FindAllAsync(BluetoothDevice.GetDeviceSelectorFromPairingState(true));
+            var checks = infos.Select(async info =>
             {
                 try
                 {
-                    using var svc = await RfcommDeviceService.FromIdAsync(info.Id);
-                    if (svc?.Device is { } d) res.Add(new BtDevice(d.Name, d.BluetoothAddress.ToString("X12")));
+                    using var dev = await BluetoothDevice.FromIdAsync(info.Id);
+                    if (dev is null || dev.ClassOfDevice.MajorClass != BluetoothMajorClass.Computer) return (BtDevice?)null;
+                    var q = dev.GetRfcommServicesForIdAsync(RfcommServiceId.FromUuid(uuid), BluetoothCacheMode.Uncached).AsTask();
+                    if (await Task.WhenAny(q, Task.Delay(8000)) != q) return null;
+                    return (await q).Services.Count > 0 ? new BtDevice(dev.Name, dev.BluetoothAddress.ToString("X12")) : null;
                 }
-                catch { }
-            }
+                catch { return null; }
+            }).ToList();
+            foreach (var d in await Task.WhenAll(checks)) if (d is not null) res.Add(d);
+            note = $"{infos.Count} dispositivos emparejados, {res.Count} con AudioLan abierto" + (res.Count > 0 ? ": " + string.Join(", ", res.Select(r => r.Name)) : "");
         }
-        catch { }
+        catch (Exception e) { note = $"la búsqueda falló ({e.GetType().Name}: {e.Message})"; }
+        if (note != lastScan) { lastScan = note; Diag.Log("bluetooth: " + note); }
         return res;
     }
 }

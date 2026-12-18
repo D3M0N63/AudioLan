@@ -91,9 +91,8 @@ api.MapGet("/peers", async () =>
     var pairedNames = store.All().Select(p => p.Host).ToHashSet(StringComparer.OrdinalIgnoreCase);
     var found = discovery.Active().Where(f => !pairedNames.Contains(f.Host)).ToList();
     var pairedBt = store.All().Where(p => p.Bt is not null).Select(p => p.Bt!.ToUpperInvariant()).ToHashSet();
-    foreach (var d in BtTunnel.Nearby.Where(d => !pairedBt.Contains(d.Address) && !pairedNames.Contains(d.Name)))
-        found.Add(new Found(d.Name + " · Bluetooth", "bt:" + d.Address));
-    return Results.Ok(new { local, paired, found, listening = receiver.Sources });
+    var btFound = BtTunnel.Nearby.Where(d => !pairedBt.Contains(d.Address) && !pairedNames.Contains(d.Name)).Select(d => new Found(d.Name, "bt:" + d.Address)).ToList();
+    return Results.Ok(new { local, paired, found, btFound, listening = receiver.Sources });
 });
 
 api.MapPost("/peers", async (AddPeerReq r) =>

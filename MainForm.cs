@@ -238,10 +238,10 @@ public class MainForm : Form
 {
     readonly ApiClient api;
     readonly QuietFlow outer = new() { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, Padding = new Padding(20, 16, 20, 16), BackColor = Theme.Bg };
-    readonly FlowLayoutPanel pairedFlow = Flow(), foundFlow = Flow();
-    readonly Label summary, foundEmpty;
+    readonly FlowLayoutPanel pairedFlow = Flow(), foundFlow = Flow(), btFlow = Flow();
+    readonly Label summary, foundEmpty, btEmpty;
     readonly Dictionary<string, PcCard> cards = new();
-    readonly Dictionary<string, RoundPanel> foundCards = new();
+    readonly Dictionary<string, RoundPanel> foundCards = new(), btCards = new();
     readonly List<Control> fluid = new();
     readonly System.Windows.Forms.Timer timer = new() { Interval = 2000 };
     bool busy;
@@ -284,6 +284,8 @@ public class MainForm : Form
         pairedFlow.Margin = new Padding(0, 10, 0, 0);
         foundEmpty = Theme.Lbl("No se detectó ningún otro equipo. Abre AudioLan en la otra PC y permite el firewall desde su icono de la bandeja.", Theme.F(9.5f), Theme.Muted, Theme.Bg, 0, 0, W, 40);
         fluid.Add(foundEmpty);
+        btEmpty = Theme.Lbl("No se encontró ninguna PC por Bluetooth. Empareja las dos PCs en Configuración de Windows (Bluetooth y dispositivos) y abre AudioLan 1.21 o posterior en la otra. La búsqueda se repite cada 20 s.", Theme.F(9.5f), Theme.Muted, Theme.Bg, 0, 0, W, 60);
+        fluid.Add(btEmpty);
 
         // Añadir por IP
         var manual = new RoundPanel { Width = 540, Height = 130, Margin = new Padding(0, 0, 0, 0) };
@@ -294,7 +296,7 @@ public class MainForm : Form
         add.Click += async (_, _) => await TryAdd(url.Box.Text, tok.Box.Text, msg);
         manual.Controls.AddRange(new Control[] { url, tok, add, msg }); fluid.Add(manual);
 
-        outer.Controls.AddRange(new Control[] { head, pairedFlow, Section("Equipos detectados en la red"), foundEmpty, foundFlow, Section("Vincular por dirección"), manual });
+        outer.Controls.AddRange(new Control[] { head, pairedFlow, Section("Conexión por red (LAN) · equipos detectados"), foundEmpty, foundFlow, Section("Conexión por Bluetooth · equipos detectados"), btEmpty, btFlow, Section("Conexión por red (LAN) · vincular por dirección"), manual });
         Controls.Add(outer);
         outer.Resize += (_, _) =>
         {
@@ -313,7 +315,7 @@ public class MainForm : Form
     {
         outer.SuspendLayout();
         var w = W;
-        foreach (var c in fluid.Concat(cards.Values).Concat(foundCards.Values)) c.Width = w;
+        foreach (var c in fluid.Concat(cards.Values).Concat(foundCards.Values).Concat(btCards.Values)) c.Width = w;
         outer.ResumeLayout(true);
     }
 
@@ -413,7 +415,8 @@ public class MainForm : Form
             foreach (var p in d.Paired) { live.Add(p.Host); var c = Card(p.Host, p.Host, p.Host); c.SetName(p.Host, p.State); c.Apply(p.Online, p.Error, p.State, d.Listening, localServer); if (p.Online) appTasks.Add(c.RefreshAppsAsync()); }
             await Task.WhenAll(appTasks);
             foreach (var k in cards.Keys.Where(k => !live.Contains(k)).ToList()) { pairedFlow.Controls.Remove(cards[k]); cards[k].Dispose(); cards.Remove(k); }
-            RenderFound(d.Found);
+            RenderFound(d.Found, foundFlow, foundCards, foundEmpty);
+            RenderFound(d.BtFound ?? new List<Found>(), btFlow, btCards, btEmpty);
             int total = 1 + d.Paired.Count, up = 1 + d.Paired.Count(p => p.Online);
             summary.Text = total == 1 ? "Solo esta PC" : up == total ? $"{total} equipos en línea" : $"{up} de {total} equipos en línea";
             var srv = d.Paired.Where(p => p.State?.AudioServer == true).Select(p => p.Host).Concat(d.Local.AudioServer ? new[] { d.Local.Host } : Array.Empty<string>()).FirstOrDefault();
@@ -447,22 +450,22 @@ public class MainForm : Form
         return c;
     }
 
-    void RenderFound(List<Found> list)
+    void RenderFound(List<Found> list, FlowLayoutPanel flow, Dictionary<string, RoundPanel> shown, Label empty)
     {
         var names = list.Select(f => f.Host).ToHashSet();
-        foreach (var k in foundCards.Keys.Where(k => !names.Contains(k)).ToList()) { foundFlow.Controls.Remove(foundCards[k]); foundCards[k].Dispose(); foundCards.Remove(k); }
-        foundEmpty.Visible = list.Count == 0;
-        foreach (var f in list.Where(f => !foundCards.ContainsKey(f.Host)))
+        foreach (var k in shown.Keys.Where(k => !names.Contains(k)).ToList()) { flow.Controls.Remove(shown[k]); shown[k].Dispose(); shown.Remove(k); }
+        empty.Visible = list.Count == 0;
+        foreach (var f in list.Where(f => !shown.ContainsKey(f.Host)))
         {
             var p = new RoundPanel { Width = W, Height = 112, Margin = new Padding(0, 0, 0, 12) };
             var nm = Theme.Lbl(f.Host, Theme.F(11.5f, FontStyle.Bold), Theme.Text, p.Fill, 20, 14, 260, 24);
-            var ad = Theme.Lbl(f.Url.Replace("http://", ""), Theme.F(9), Theme.Muted, p.Fill, 20, 38, 260, 18);
+            var ad = Theme.Lbl(f.Url.StartsWith("bt:") ? "Emparejada por Bluetooth" : f.Url.Replace("http://", ""), Theme.F(9), Theme.Muted, p.Fill, 20, 38, 260, 18);
             var tok = new Field("Token de ese equipo", W - 40 - 116) { Left = 20, Top = 62, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             var b = new TextButton("Vincular", 108, true) { Left = W - 20 - 108, Top = 63, Anchor = AnchorStyles.Top | AnchorStyles.Right };
             var m = Theme.Lbl("", Theme.F(9), Theme.Bad, p.Fill, 290, 20, W - 310, 34); m.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; m.TextAlign = ContentAlignment.MiddleRight;
             b.Click += async (_, _) => await TryAdd(f.Url, tok.Box.Text, m);
             p.Controls.AddRange(new Control[] { nm, ad, tok, b, m });
-            foundCards[f.Host] = p; foundFlow.Controls.Add(p);
+            shown[f.Host] = p; flow.Controls.Add(p);
         }
     }
 }
