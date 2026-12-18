@@ -5,19 +5,26 @@ import glob, os, shutil, subprocess, sys, zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 SDK = os.environ.get("ANDROID_HOME") or os.path.expandvars(r"%LOCALAPPDATA%\Android\Sdk")
 JBR = os.environ.get("JAVA_HOME") or r"C:\Program Files\Android\Android Studio\jbr"
-VERSION, CODE = "1.21.1", 1021001
+VERSION, CODE = "1.22.0", 1022000
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "build", "AudioLan.apk")
 KEYSTORE = os.environ.get("AUDIOLAN_KEYSTORE") or os.path.join(os.path.expanduser("~"), ".audiolan-android.keystore")
 KEYPASS = os.environ.get("AUDIOLAN_KEYPASS", "audiolan-local")
 
-ZXING = os.path.join(HERE, "libs", "zxing-core-3.5.3.jar")       # lector de QR; se descarga de Maven Central (y se verifica) si falta
-ZXING_SHA1 = "ca1349214a356cd7958651b2d5a0e1f3811a9c4b"
-if not os.path.exists(ZXING):
-    import hashlib, urllib.request
-    os.makedirs(os.path.dirname(ZXING), exist_ok=True)
-    data = urllib.request.urlopen("https://repo1.maven.org/maven2/com/google/zxing/core/3.5.3/core-3.5.3.jar", timeout=60).read()
-    if hashlib.sha1(data).hexdigest() != ZXING_SHA1: sys.exit("La suma SHA-1 de zxing no coincide; no se usa.")
-    open(ZXING, "wb").write(data)
+# Librerías: lector de QR (zxing) y códec Opus en Java (Concentus, para el audio por Bluetooth). Se descargan de Maven Central
+# (y se verifican con su SHA-1) si faltan.
+LIBS = [
+    ("zxing-core-3.5.3.jar", "ca1349214a356cd7958651b2d5a0e1f3811a9c4b", "https://repo1.maven.org/maven2/com/google/zxing/core/3.5.3/core-3.5.3.jar"),
+    ("concentus-1.0.2.jar", "3658ef53df76c1fb635617c03320cd56dfdd49f3", "https://repo1.maven.org/maven2/io/github/jaredmdobson/concentus/1.0.2/concentus-1.0.2.jar"),
+]
+JARS = []
+for name, sha1, url in LIBS:
+    path = os.path.join(HERE, "libs", name); JARS.append(path)
+    if not os.path.exists(path):
+        import hashlib, urllib.request
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        data = urllib.request.urlopen(url, timeout=60).read()
+        if hashlib.sha1(data).hexdigest() != sha1: sys.exit(f"La suma SHA-1 de {name} no coincide; no se usa.")
+        open(path, "wb").write(data)
 
 def newest(p):
     return sorted(glob.glob(p))[-1]
@@ -40,9 +47,9 @@ run(exe("aapt2"), "link", "-o", os.path.join(B, "base.apk"), "-I", android_jar, 
     "--min-sdk-version", "29", "--target-sdk-version", "35", "--version-code", str(CODE), "--version-name", VERSION,
     "-R", os.path.join(B, "res.zip"), "--java", os.path.join(B, "gen"), "--auto-add-overlay")
 srcs = glob.glob(os.path.join(HERE, "src", "**", "*.java"), recursive=True) + glob.glob(os.path.join(B, "gen", "**", "*.java"), recursive=True)
-run(java("javac"), "--release", "17", "-encoding", "UTF-8", "-Xlint:-options", "-cp", android_jar + os.pathsep + ZXING, "-d", os.path.join(B, "classes"), *srcs)
+run(java("javac"), "--release", "17", "-encoding", "UTF-8", "-Xlint:-options", "-cp", os.pathsep.join([android_jar] + JARS), "-d", os.path.join(B, "classes"), *srcs)
 classes = glob.glob(os.path.join(B, "classes", "**", "*.class"), recursive=True)
-run(bat("d8"), "--release", "--min-api", "29", "--lib", android_jar, "--output", os.path.join(B, "dex"), *classes, ZXING)
+run(bat("d8"), "--release", "--min-api", "29", "--lib", android_jar, "--output", os.path.join(B, "dex"), *classes, *JARS)
 
 unsigned = os.path.join(B, "unsigned.apk")
 with zipfile.ZipFile(os.path.join(B, "base.apk")) as zin, zipfile.ZipFile(unsigned, "w", zipfile.ZIP_DEFLATED) as zout:

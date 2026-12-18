@@ -284,7 +284,7 @@ public class MainForm : Form
         pairedFlow.Margin = new Padding(0, 10, 0, 0);
         foundEmpty = Theme.Lbl("No se detectó ningún otro equipo. Abre AudioLan en la otra PC y permite el firewall desde su icono de la bandeja.", Theme.F(9.5f), Theme.Muted, Theme.Bg, 0, 0, W, 40);
         fluid.Add(foundEmpty);
-        btEmpty = Theme.Lbl("No se encontró ninguna PC por Bluetooth. Empareja las dos PCs en Configuración de Windows (Bluetooth y dispositivos) y abre AudioLan 1.21 o posterior en la otra. La búsqueda se repite cada 20 s.", Theme.F(9.5f), Theme.Muted, Theme.Bg, 0, 0, W, 60);
+        btEmpty = Theme.Lbl("No se encontró ninguna PC por Bluetooth. Solo salen los equipos emparejados con esta PC en Windows (Bluetooth y dispositivos): empareja cada uno con esta y abre AudioLan 1.21 o posterior en él. La búsqueda se repite cada 20 s.", Theme.F(9.5f), Theme.Muted, Theme.Bg, 0, 0, W, 60);
         fluid.Add(btEmpty);
 
         // Añadir por IP

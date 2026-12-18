@@ -16,12 +16,13 @@ import java.security.MessageDigest;
 import java.util.concurrent.atomic.AtomicInteger;
 
 // Servicio en primer plano: captura el audio que suena en el celular (YouTube, TikTok, Facebook...) y lo envía a las PCs que se conecten.
-// Formato igual al de las PCs: PCM 16 bits, 48000 Hz, estéreo, sin compresión.
+// Formato igual al de las PCs: PCM 16 bits, 48000 Hz, estéreo, sin compresión (STREAM1/2). Por Bluetooth (STREAM3) va comprimido con Opus:
+// paquetes de 20 ms, cada uno precedido por su longitud (2 bytes, little-endian).
 public class ShareService extends Service {
     static final String STOP = "app.audiolan.STOP";
     static volatile boolean running; static volatile String error = ""; static final AtomicInteger listeners = new AtomicInteger();
 
-    private MediaProjection projection; private Agent agent; private DesktopHost desktop; private ServerSocket audioServer; private DatagramSocket udp;
+    private MediaProjection projection; private Agent agent; private DesktopHost desktop; private ServerSocket audioServer; private DatagramSocket udp; private BtBridge bt;
     private PowerManager.WakeLock wake; private WifiManager.WifiLock wifi; private volatile boolean stop;
 
     @Override public IBinder onBind(Intent i) { return null; }
@@ -42,6 +43,7 @@ public class ShareService extends Service {
             agent = new Agent(this); agent.start();
             desktop = new DesktopHost(this, projection); desktop.start();
             audioServer = new ServerSocket(); audioServer.setReuseAddress(true); audioServer.bind(new InetSocketAddress(Config.AUDIO_PORT));
+            bt = new BtBridge(this); bt.start();
             Thread a = new Thread(this::acceptAudio, "audio-accept"); a.setDaemon(true); a.start();
             Thread d = new Thread(this::announce, "announce"); d.setDaemon(true); d.start();
             running = true; error = "";
@@ -67,6 +69,7 @@ public class ShareService extends Service {
         stop = true; running = false;
         try { if (audioServer != null) audioServer.close(); } catch (IOException ignored) { }
         try { if (udp != null) udp.close(); } catch (Exception ignored) { }
+        if (bt != null) bt.stop(); bt = null;
         if (agent != null) agent.stop();
         if (desktop != null) desktop.stop(); desktop = null;
         try { if (projection != null) projection.stop(); } catch (Exception ignored) { }
@@ -121,9 +124,10 @@ public class ShareService extends Service {
             sock.setTcpNoDelay(true); sock.setSoTimeout(3000);
             InputStream in = sock.getInputStream(); OutputStream out = sock.getOutputStream();
             String hello = line(in);
-            if (!"AUDIOLAN-STREAM1".equals(hello) && !"AUDIOLAN-STREAM2".equals(hello)) return;
+            if (!"AUDIOLAN-STREAM1".equals(hello) && !"AUDIOLAN-STREAM2".equals(hello) && !"AUDIOLAN-STREAM3".equals(hello)) return;
+            boolean opus = "AUDIOLAN-STREAM3".equals(hello);
             String given = line(in); if (given == null) return;
-            if ("AUDIOLAN-STREAM2".equals(hello)) line(in);       // «silenciar el otro equipo»: en el celular no se aplica
+            if (!"AUDIOLAN-STREAM1".equals(hello)) line(in);       // «silenciar el otro equipo»: en el celular no se aplica
             if (!MessageDigest.isEqual(given.getBytes(StandardCharsets.UTF_8), Config.token(this).getBytes(StandardCharsets.UTF_8))) return;
             out.write("AUDIOLAN-OK\n".getBytes(StandardCharsets.US_ASCII)); out.flush();
             sock.setSoTimeout(0);
@@ -141,10 +145,27 @@ public class ShareService extends Service {
             gone.setDaemon(true); gone.start();
 
             byte[] buf = new byte[3840];                          // 20 ms
-            while (!stop) {
-                int n = rec.read(buf, 0, buf.length);
-                if (n < 0) break;
-                if (n > 0) out.write(buf, 0, n);
+            if (!opus) {
+                while (!stop) {
+                    int n = rec.read(buf, 0, buf.length);
+                    if (n < 0) break;
+                    if (n > 0) out.write(buf, 0, n);
+                }
+            } else {
+                io.github.jaredmdobson.concentus.OpusEncoder enc = new io.github.jaredmdobson.concentus.OpusEncoder(48000, 2, io.github.jaredmdobson.concentus.OpusApplication.OPUS_APPLICATION_AUDIO);
+                enc.setBitrate(128000);
+                short[] pcm = new short[1920]; byte[] pkt = new byte[1502]; int fill = 0;
+                while (!stop) {
+                    int n = rec.read(buf, fill, buf.length - fill);
+                    if (n < 0) break;
+                    fill += n;
+                    if (fill < buf.length) continue;
+                    fill = 0;
+                    java.nio.ByteBuffer.wrap(buf).order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(pcm);
+                    int len = enc.encode(pcm, 0, 960, pkt, 2, 1500);
+                    pkt[0] = (byte) len; pkt[1] = (byte) (len >> 8);
+                    out.write(pkt, 0, len + 2);
+                }
             }
         } catch (Exception ignored) {
         } finally {

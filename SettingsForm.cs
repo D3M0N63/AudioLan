@@ -33,7 +33,7 @@ public class SettingsForm : Form
         this.api = api;
         Icon = AppIcon.Window; Text = "Ajustes";
         FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; MinimizeBox = false; ShowInTaskbar = false;
-        StartPosition = FormStartPosition.CenterParent; ClientSize = new Size(480, 690);
+        StartPosition = FormStartPosition.CenterParent; ClientSize = new Size(500, 690);
         BackColor = Theme.Bg; ForeColor = Theme.Text; Font = Theme.F(9.5f);
 
         var sec = Theme.Lbl("ACTUALIZACIONES", Theme.F(8, FontStyle.Bold), Theme.Muted, Theme.Bg, 20, 6, 300, 18);
@@ -163,27 +163,56 @@ public class SettingsForm : Form
         FormClosed += (_, _) => admTimer.Dispose();
         RefreshAdmin();
 
-        // Cinco páginas que caben sin desplazamiento; la navegación va arriba.
+        var sec7 = Theme.Lbl("CONECTAR POR BLUETOOTH", Theme.F(8, FontStyle.Bold), Theme.Muted, Theme.Bg, 20, 6, 300, 18);
+        var card7 = new RoundPanel { Left = 20, Top = 32, Width = 420, Height = 520 };
+        card7.Controls.Add(Theme.Lbl("Sin red compartida: control, audio y escritorio entre dos PCs con Windows.", Theme.F(9.5f, FontStyle.Bold), Theme.Text, card7.Fill, 20, 14, 380, 40));
+        var steps = new[]
+        {
+            "1. Activa el Bluetooth en las dos PCs y ponlas cerca.",
+            "2. Empareja las dos PCs en Windows: Agregar dispositivo → Bluetooth, y confirma el código en las dos. AudioLan no empareja por sí solo.",
+            "3. Abre AudioLan 1.21 o posterior en las dos PCs.",
+            "4. En la ventana principal, en «Conexión por Bluetooth · equipos detectados», espera hasta 20 segundos a que aparezca la otra PC.",
+            "5. En la otra PC pulsa «Copiar mi token», pégalo en la tarjeta de esta y pulsa Vincular.",
+            "6. Para que se vean las dos entre sí, repite el paso 5 en el otro sentido.",
+            "Celular Android: empareja el celular con la PC, abre la app y pulsa «Compartir audio» (acepta el permiso de Bluetooth). Aparece en la lista de Bluetooth de la PC; su token está en «Dirección y token de este celular». Luego pulsa «Escuchar su audio» en su tarjeta."
+        };
+        int sy = 58;
+        foreach (var st in steps)
+        {
+            int lines = st.Length > 200 ? 5 : st.Length > 110 ? 3 : st.Length > 62 ? 2 : 1;
+            card7.Controls.Add(Theme.Lbl(st, Theme.F(9.5f), Theme.Text, card7.Fill, 20, sy, 380, 8 + lines * 18));
+            sy += 14 + lines * 18;
+        }
+        card7.Controls.Add(Theme.Lbl("Por Bluetooth el audio llega comprimido, con 150 a 300 ms de retraso, y el escritorio va a unos 10 fotogramas por segundo. Si algo falla, mira las líneas que empiezan por «bluetooth:» en el registro.", Theme.F(9), Theme.Muted, card7.Fill, 20, sy + 4, 380, 56));
+        var btSet = new TextButton("Abrir ajustes de Bluetooth de Windows", 300) { Left = 20, Top = sy + 70 };
+        btSet.Click += (_, _) => { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:bluetooth") { UseShellExecute = true }); } catch { } };
+        var btLog = new TextButton("Abrir la carpeta del registro", 300) { Left = 20, Top = sy + 112 };
+        btLog.Click += (_, _) => { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", "\"" + (Environment.GetEnvironmentVariable("AUDIOLAN_DATA") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AudioLan")) + "\"") { UseShellExecute = true }); } catch { } };
+        card7.Controls.AddRange(new Control[] { btSet, btLog });
+        card7.Height = sy + 112 + 28 + 28;
+
+        // Seis páginas que caben sin desplazamiento; la navegación va arriba.
         var host = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg };
-        pages = new Panel[5];
-        for (int i = 0; i < 5; i++) { pages[i] = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg, Visible = i == 0 }; host.Controls.Add(pages[i]); }
+        pages = new Panel[6];
+        for (int i = 0; i < 6; i++) { pages[i] = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg, Visible = i == 0 }; host.Controls.Add(pages[i]); }
         pages[0].Controls.AddRange(new Control[] { sec, card });
         pages[4].Controls.AddRange(new Control[] { sec4, card4, sec6, card6 });
         pages[1].Controls.AddRange(new Control[] { sec2, card2 });
         pages[2].Controls.AddRange(new Control[] { sec3, card3 });
         pages[3].Controls.AddRange(new Control[] { sec5, card5 });
+        pages[5].Controls.AddRange(new Control[] { sec7, card7 });
         var nav = new Panel { Dock = DockStyle.Top, Height = 62, BackColor = Theme.Bg };
-        var tabNames = new[] { "General", "Audio", "Atajos", "Equipos", "Remoto" };
-        tabs = new TextButton[5];
-        for (int i = 0; i < 5; i++)
+        var tabNames = new[] { "General", "Audio", "Atajos", "Equipos", "Remoto", "Bluetooth" };
+        tabs = new TextButton[6];
+        for (int i = 0; i < 6; i++)
         {
             int k = i;
-            tabs[i] = new TextButton(tabNames[i], 80) { Left = 20 + i * 85, Top = 14, Primary = i == 0 };
+            tabs[i] = new TextButton(tabNames[i], 74) { Left = 20 + i * 78, Top = 14, Primary = i == 0 };
             tabs[i].Click += (_, _) => ShowPage(k);
             nav.Controls.Add(tabs[i]);
         }
         var bottom = new Panel { Dock = DockStyle.Bottom, Height = 56, BackColor = Theme.Bg };
-        var close = new TextButton("Cerrar", 100) { Left = 360, Top = 12 };
+        var close = new TextButton("Cerrar", 100) { Left = 380, Top = 12 };
         close.Click += (_, _) => Close();
         bottom.Controls.Add(close);
         Controls.Add(host); Controls.Add(nav); Controls.Add(bottom);

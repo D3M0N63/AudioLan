@@ -122,36 +122,53 @@ public static class BtTunnel
         while ((n = await from.ReadAsync(buf, ct)) > 0) { await to.WriteAsync(buf.AsMemory(0, n), ct); await to.FlushAsync(ct); }
     }
 
-    // ---------- Búsqueda: PCs emparejadas que tienen AudioLan abierto ----------
-    // Se recorren los equipos emparejados que son ordenadores (no auriculares ni móviles) y a cada uno se le pregunta,
-    // en directo, si ofrece el servicio de AudioLan. El filtro de servicios de Windows no sirve: no devuelve nada hasta
-    // que Windows ya conoce el servicio.
+    // ---------- Búsqueda: PCs y celulares emparejados que tienen AudioLan abierto ----------
+    // Se recorren los equipos emparejados que son ordenadores o celulares (no auriculares ni teclados) y a cada uno se le pregunta
+    // si ofrece el servicio de AudioLan: primero a la caché de Windows (instantáneo) y, si no, en directo (hasta 20 s, porque
+    // Windows tiene que abrir antes el enlace con ese equipo). El filtro de servicios de Windows no sirve: no devuelve nada hasta
+    // que ya conoce el servicio. Un equipo visto hace menos de 90 s no desaparece por un fallo puntual de una búsqueda.
     static string lastScan = "";
+    static readonly ConcurrentDictionary<string, (BtDevice Dev, DateTime Seen)> lastSeen = new();
+
     public static async Task<List<BtDevice>> Scan(Guid uuid)
     {
-        var res = new List<BtDevice>();
+        var report = new System.Collections.Concurrent.ConcurrentBag<string>();
         string note;
         try
         {
+            var sid = RfcommServiceId.FromUuid(uuid);
             var infos = await DeviceInformation.FindAllAsync(BluetoothDevice.GetDeviceSelectorFromPairingState(true));
             var checks = infos.Select(async info =>
             {
+                string name = info.Name;
                 try
                 {
                     using var dev = await BluetoothDevice.FromIdAsync(info.Id);
-                    if (dev is null || dev.ClassOfDevice.MajorClass != BluetoothMajorClass.Computer) return (BtDevice?)null;
-                    var q = dev.GetRfcommServicesForIdAsync(RfcommServiceId.FromUuid(uuid), BluetoothCacheMode.Uncached).AsTask();
-                    if (await Task.WhenAny(q, Task.Delay(8000)) != q) return null;
-                    return (await q).Services.Count > 0 ? new BtDevice(dev.Name, dev.BluetoothAddress.ToString("X12")) : null;
+                    if (dev is null) { report.Add($"{name}: no se pudo abrir"); return; }
+                    name = dev.Name;
+                    var cls = dev.ClassOfDevice.MajorClass;
+                    if (cls is not (BluetoothMajorClass.Computer or BluetoothMajorClass.Phone or BluetoothMajorClass.Miscellaneous)) { report.Add($"{name}: ignorado ({cls})"); return; }
+                    var r = await dev.GetRfcommServicesForIdAsync(sid, BluetoothCacheMode.Cached);
+                    if (r.Services.Count == 0)
+                    {
+                        var q = dev.GetRfcommServicesForIdAsync(sid, BluetoothCacheMode.Uncached).AsTask();
+                        if (await Task.WhenAny(q, Task.Delay(20000)) != q) { report.Add($"{name}: sin respuesta en 20 s"); return; }
+                        r = await q;
+                    }
+                    if (r.Services.Count == 0) { report.Add($"{name}: sin AudioLan"); return; }
+                    var d = new BtDevice(name, dev.BluetoothAddress.ToString("X12"));
+                    lastSeen[d.Address] = (d, DateTime.UtcNow);
+                    report.Add($"{name}: AudioLan abierto");
                 }
-                catch { return null; }
+                catch (Exception e) { report.Add($"{name}: error ({e.GetType().Name})"); }
             }).ToList();
-            foreach (var d in await Task.WhenAll(checks)) if (d is not null) res.Add(d);
-            note = $"{infos.Count} dispositivos emparejados, {res.Count} con AudioLan abierto" + (res.Count > 0 ? ": " + string.Join(", ", res.Select(r => r.Name)) : "");
+            await Task.WhenAll(checks);
+            note = $"{infos.Count} emparejados · " + string.Join(" · ", report.OrderBy(x => x));
         }
         catch (Exception e) { note = $"la búsqueda falló ({e.GetType().Name}: {e.Message})"; }
         if (note != lastScan) { lastScan = note; Diag.Log("bluetooth: " + note); }
-        return res;
+        var now = DateTime.UtcNow;
+        return lastSeen.Values.Where(v => now - v.Seen < TimeSpan.FromSeconds(90)).Select(v => v.Dev).OrderBy(d => d.Name).ToList();
     }
 }
 

@@ -201,6 +201,9 @@ public class MainActivity extends Activity {
         ArrayList<String> need = new ArrayList<>();
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) need.add(Manifest.permission.RECORD_AUDIO);
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) need.add(Manifest.permission.POST_NOTIFICATIONS);
+        // Bluetooth es opcional: se pide una sola vez y, si se rechaza, se comparte igual por la red.
+        android.content.SharedPreferences sp = getSharedPreferences("audiolan", MODE_PRIVATE);
+        if (Build.VERSION.SDK_INT >= 31 && !BtBridge.allowed(this) && !sp.getBoolean("btAsked", false)) { need.add(Manifest.permission.BLUETOOTH_CONNECT); sp.edit().putBoolean("btAsked", true).apply(); }
         if (!need.isEmpty()) { requestPermissions(need.toArray(new String[0]), REQ_PERM); return; }
         MediaProjectionManager mpm = (MediaProjectionManager) getSystemService(Context.MEDIA_PROJECTION_SERVICE);
         Intent ask = Build.VERSION.SDK_INT >= 34 ? mpm.createScreenCaptureIntent(android.media.projection.MediaProjectionConfig.createConfigForDefaultDisplay()) : mpm.createScreenCaptureIntent();
