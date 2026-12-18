@@ -16,7 +16,7 @@ final class PcCard extends LinearLayout {
     interface Actions { void remove(Store.Peer p); void setServer(Store.Peer p, boolean on); }
 
     final Store.Peer peer; private final Activity act; private final Actions actions;
-    private final TextView title, sub, vv, pillText, appsMsg; private final View pillDot;
+    private final TextView title, sub, meta, vv, pillText, appsMsg, nameView; private final View pillDot;
     private final ImageButton play, mute; private final SeekBar vol;
     private final Button listenBtn, srvBtn, deskBtn, appsBtn; private final LinearLayout controls, appsPanel, actionRow;
     private boolean muted, playing, online, isServer, expanded, appsLoading; private long touched, lastSend;
@@ -27,8 +27,9 @@ final class PcCard extends LinearLayout {
         setOrientation(VERTICAL); setPadding(Ui.dp(a, 18), Ui.dp(a, 16), Ui.dp(a, 18), Ui.dp(a, 12)); setBackground(Ui.round(Ui.CARD, Ui.EDGE, 16, a));
 
         LinearLayout head = Ui.row(a);
-        TextView name = Ui.text(a, p.host, 17, Ui.TEXT, true); name.setSingleLine(true); name.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        head.addView(name, new LayoutParams(0, -2, 1));
+        nameView = Ui.text(a, Store.display(a, p.host), 17, Ui.TEXT, true); nameView.setSingleLine(true); nameView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        nameView.setOnClickListener(v -> rename());      // tocar el nombre lo cambia (solo en esta app)
+        head.addView(nameView, new LayoutParams(0, -2, 1));
         LinearLayout pill = Ui.row(a); pill.setBackground(Ui.round(Ui.FIELD, Ui.EDGE, 14, a)); pill.setPadding(Ui.dp(a, 10), Ui.dp(a, 5), Ui.dp(a, 12), Ui.dp(a, 5));
         pillDot = new View(a); pill.addView(pillDot, new LayoutParams(Ui.dp(a, 8), Ui.dp(a, 8)));
         pillText = Ui.text(a, "", 12, Ui.MUTED, false); pillText.setPadding(Ui.dp(a, 7), 0, 0, 0); pill.addView(pillText);
@@ -43,7 +44,8 @@ final class PcCard extends LinearLayout {
         LinearLayout tx = Ui.col(a); tx.setPadding(Ui.dp(a, 14), 0, 0, 0);
         title = Ui.text(a, "", 15, Ui.TEXT, true); title.setSingleLine(true); title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         sub = Ui.text(a, "", 12.5f, Ui.MUTED, false); sub.setSingleLine(true); sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        tx.addView(title); tx.addView(sub); np.addView(tx, new LayoutParams(0, -2, 1));
+        meta = Ui.text(a, "", 11.5f, Ui.MUTED, false); meta.setSingleLine(true); meta.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        tx.addView(title); tx.addView(sub); tx.addView(meta); np.addView(tx, new LayoutParams(0, -2, 1));
         addView(np);
 
         controls = Ui.row(a); controls.setPadding(0, Ui.dp(a, 10), 0, 0);
@@ -91,13 +93,24 @@ final class PcCard extends LinearLayout {
 
     boolean isExpanded() { return expanded; }
 
+    private void rename() {
+        EditText in = Ui.input(act, peer.host); in.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(40)});
+        String cur = Store.alias(act, peer.host); in.setText(cur); in.setSelection(cur.length());
+        Ui.dialog(act, "Nombre en esta app", "Solo cambia cómo ves esta PC aquí; su nombre real sigue siendo «" + peer.host + "». Déjalo vacío para volver al nombre real.", in, "Guardar",
+                () -> { Store.setAlias(act, peer.host, in.getText().toString()); nameView.setText(Store.display(act, peer.host)); });
+    }
+
+    private static String clock(double sec) { long s = Math.max(0, Math.round(sec)); return s >= 3600 ? String.format(java.util.Locale.ROOT, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String.format(java.util.Locale.ROOT, "%d:%02d", s / 60, s % 60); }
+    private static String clean(String x) { return x == null || x.isEmpty() || x.equals("null") ? null : x; }
+
     // Estado recibido de /api/state (o error: "offline" / "token").
     void update(JSONObject s, String error) {
         online = s != null;
+        nameView.setText(Store.display(act, peer.host));
         setAlpha(online ? 1f : 0.7f);
         if (!online) {
             pillText.setText(error != null && error.equals("token") ? "Token distinto" : "Sin conexión"); pillText.setTextColor(Ui.MUTED); pillDot.setBackground(Ui.round(error != null && error.equals("token") ? Ui.BAD : Ui.MUTED, 0, 4, act));
-            title.setText("No se puede acceder"); sub.setText(error != null && error.equals("token") ? "Vuelve a vincularlo con su token actual" : "Comprueba que AudioLan esté abierto en ese equipo");
+            meta.setText(""); title.setText("No se puede acceder"); sub.setText(error != null && error.equals("token") ? "Vuelve a vincularlo con su token actual" : "Comprueba que AudioLan esté abierto en ese equipo");
             controls.setVisibility(GONE); actionRow.setVisibility(GONE); deskBtn.setVisibility(GONE); appsBtn.setVisibility(GONE); appsPanel.setVisibility(GONE);
             return;
         }
@@ -106,8 +119,15 @@ final class PcCard extends LinearLayout {
         JSONObject m = s.optJSONObject("media");
         String t = m == null ? null : m.optString("title", ""), ar = m == null ? null : m.optString("artist", ""), app = m == null ? null : m.optString("app", "");
         playing = m != null && "Playing".equals(m.optString("status"));
-        if (m != null && t != null && !t.isEmpty() && !t.equals("null")) { title.setText(t); sub.setText(ar != null && !ar.isEmpty() && !ar.equals("null") ? ar : (app != null && !app.equals("null") ? app : "")); }
-        else { title.setText(m != null && app != null && !app.equals("null") && !app.isEmpty() ? app : "Nada reproduciéndose"); sub.setText(playing ? "Reproduciendo" : "En pausa"); }
+        if (m != null && t != null && !t.isEmpty() && !t.equals("null")) {
+            title.setText(t);
+            String al = clean(m.optString("album", "")), a1 = clean(ar), src = clean(app);
+            sub.setText(a1 != null && al != null ? a1 + "  ·  " + al : a1 != null ? a1 : al != null ? al : "");
+            double dur = m.optDouble("duration", 0), pos = m.optDouble("position", 0);
+            String time = dur > 0 && !Double.isNaN(dur) ? clock(Double.isNaN(pos) ? 0 : pos) + " / " + clock(dur) : null;
+            meta.setText(src != null && time != null ? src + "  ·  " + time : src != null ? src : time != null ? time : "");
+        }
+        else { title.setText(m != null && app != null && !app.equals("null") && !app.isEmpty() ? app : "Nada reproduciéndose"); sub.setText(playing ? "Reproduciendo" : "En pausa"); meta.setText(""); }
         play.setImageResource(playing ? R.drawable.ic_pause : R.drawable.ic_play);
         muted = s.optBoolean("muted"); mute.setImageResource(muted ? R.drawable.ic_mute : R.drawable.ic_vol); Ui.tint(mute, muted ? Ui.BAD : Ui.TEXT);
         int v = s.optInt("volume");

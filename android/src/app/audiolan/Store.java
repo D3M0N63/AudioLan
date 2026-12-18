@@ -52,6 +52,20 @@ final class Store {
         List<Peer> l = peers(c); l.removeIf(x -> x.host.equalsIgnoreCase(host)); save(c, l);
     }
 
+    // ---- nombres personalizados: solo cambian cómo se ve la PC en esta app ----
+    static synchronized String alias(Context c, String host) {
+        try { return new JSONObject(p(c).getString("aliases", "{}")).optString(host.toLowerCase(java.util.Locale.ROOT), "").trim(); } catch (Exception e) { return ""; }
+    }
+    static String display(Context c, String host) { String a = alias(c, host); return a.isEmpty() ? host : a; }
+    static synchronized void setAlias(Context c, String host, String alias) {
+        alias = alias == null ? "" : alias.trim(); if (alias.length() > 40) alias = alias.substring(0, 40);
+        try {
+            JSONObject o = new JSONObject(p(c).getString("aliases", "{}")); String k = host.toLowerCase(java.util.Locale.ROOT);
+            if (alias.isEmpty() || alias.equals(host)) o.remove(k); else o.put(k, alias);
+            p(c).edit().putString("aliases", o.toString()).apply();
+        } catch (Exception ignored) { }
+    }
+
     // ---- ajustes ----
     static String latency(Context c) { return p(c).getString("latency", "normal"); }
     static double gain(Context c) { return Double.longBitsToDouble(p(c).getLong("gain", Double.doubleToLongBits(1.0))); }

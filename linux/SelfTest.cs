@@ -32,10 +32,10 @@ static class SelfTest
         Check("Spotify: silenciado y en pausa", sp is { Volume: 100, Muted: true, Playing: false });
         Check("JSON roto no falla", Pulse.ParseApps("esto no es json").Count == 0);
 
-        var m = Pulse.ParseMedia("spotify\tPlaying\tM83\tMidnight City\n");
-        Check("música: Spotify / Playing / M83 / Midnight City", m is { App: "Spotify", Status: "Playing", Artist: "M83", Title: "Midnight City" });
-        var m2 = Pulse.ParseMedia("firefox.instance123\tPaused\t\tVídeo con\ttabulador\n");
-        Check("música: título con tabulador y sin artista", m2 is { App: "Firefox", Status: "Paused", Artist: null, Title: "Vídeo con\ttabulador" });
+        var m = Pulse.ParseMedia("spotify\tPlaying\tM83\tHurry Up, We're Dreaming\t83000000\t243000000\tMidnight City\n");
+        Check("música: Spotify / Playing / M83 / Midnight City", m is { App: "Spotify", Status: "Playing", Artist: "M83", Title: "Midnight City", Album: "Hurry Up, We're Dreaming", Position: 83, Duration: 243 });
+        var m2 = Pulse.ParseMedia("firefox.instance123\tPaused\t\t\t\t\tVídeo con\ttabulador\n");
+        Check("música: título con tabulador y sin artista", m2 is { App: "Firefox", Status: "Paused", Artist: null, Album: null, Duration: null, Title: "Vídeo con\ttabulador" });
         Check("música: sin reproductor", Pulse.ParseMedia("") is null);
 
         var pcm = new byte[] { 0x00, 0x40, 0x00, 0xC0 };           // +16384, -16384

@@ -35,6 +35,7 @@ catch { }
 var store = new PeerStore(dataDir);
 var discovery = new Discovery(port, store);
 SettingsStore.Init(dataDir);
+Aliases.Init(dataDir);
 AudioSender.RestoreIfNeeded(dataDir);
 var sender = new AudioSender(token, dataDir);
 var receiver = new AudioReceiver();

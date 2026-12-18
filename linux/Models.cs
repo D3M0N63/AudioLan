@@ -1,7 +1,10 @@
 namespace AudioLan;
 
 // Mismos contratos JSON que la versión de Windows, para que ambas se entiendan por la red.
-public record MediaInfo(string? App, string? Title, string? Artist, string Status);
+public record MediaInfo(string? App, string? Title, string? Artist, string Status, string? Album = null, double? Position = null, double? Duration = null)
+{
+    public static string? FriendlyApp(string? app) => string.IsNullOrWhiteSpace(app) ? null : app;      // en Linux ya viene con nombre legible
+}
 public record AppSession(string Id, string Name, int Volume, bool Muted, bool Playing);
 public record AudioState(string Host, int Volume, bool Muted, MediaInfo? Media, bool AudioServer = false);
 public record ListenState(string? Host, string State);

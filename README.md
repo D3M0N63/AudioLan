@@ -40,6 +40,7 @@ Es una aplicación nativa (C# / .NET 8): un único `.exe` en Windows y un paquet
 | **PCs sin monitor** | Modo «aceptar sin preguntar» para controlar un equipo que no tiene a nadie delante. |
 | **Ventanas de administrador** | Componente opcional que permite ver y usar los avisos de UAC durante el control remoto. |
 | **Atajos globales** | Volumen, silencio, reproducción, cambio de equipo y escucha, todos configurables. |
+| **Nombres propios y música** | Haz clic (o toca en Android) en el nombre de una PC para ponerle un alias; solo cambia cómo la ves en esa app. Cada tarjeta muestra qué suena: título, artista, álbum, app y tiempo. |
 | **Vincular celulares con QR** | Windows y Debian muestran un código QR; la app de Android lo escanea y vincula sin escribir dirección ni token. |
 | **Actualizaciones** | Desde GitHub Releases o desde otra de tus PCs, con verificación SHA-256. |
 | **Instalador** | Asistente por usuario, sin permisos de administrador, con desinstalación desde *Aplicaciones instaladas*. |
@@ -72,7 +73,7 @@ Hay una versión nativa para Linux (Debian 12 o más nuevo, Ubuntu y derivados, 
 </p>
 
 ```bash
-sudo apt install ./audiolan_1.17.0_amd64.deb      # instala también pulseaudio-utils, playerctl, xclip y xrandr
+sudo apt install ./audiolan_1.18.0_amd64.deb      # instala también pulseaudio-utils, playerctl, xclip y xrandr
 audiolan                                         # o búscalo en el menú de aplicaciones
 ```
 
@@ -96,7 +97,7 @@ Compilar el paquete (desde Windows o Linux, con el SDK de .NET 8):
 ```bash
 cd linux
 dotnet publish -c Release -r linux-x64 --self-contained -p:DebugType=none -o publish
-python3 build-deb.py publish audiolan_1.17.0_amd64.deb
+python3 build-deb.py publish audiolan_1.18.0_amd64.deb
 audiolan --selftest      # comprueba los lectores de pactl y playerctl
 ```
 
@@ -250,6 +251,7 @@ El resultado es un único `dist\AudioLan.exe`.
 | `Hotkeys.cs`, `HotkeyCombo.cs` | Atajos globales |
 | `Installer.cs`, `Update.cs` | Instalación y actualizaciones |
 | `Peers.cs`, `Settings.cs`, `ApiClient.cs` | Equipos vinculados, ajustes y cliente local (compartidos con Linux) |
+| `Aliases.cs`, `RenameForm.cs` | Nombres personalizados de las PCs (solo locales, en `aliases.json`) |
 | `PairQr.cs`, `PairForm.cs` | Código QR de vinculación para celulares (`linux/PairWindow.cs` en Debian) |
 | `android/` | App de Android (Java, sin Gradle): panel, audio en ambos sentidos, escritorio remoto y actualizaciones (`build.py` compila la APK) |
 | `linux/` | Versión para Debian: agente, audio con PulseAudio/PipeWire, escritorio remoto y atajos con X11, interfaz Avalonia y `build-deb.py` |

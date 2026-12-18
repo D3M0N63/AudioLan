@@ -144,7 +144,7 @@ public class MainActivity extends Activity {
         foundHead.setVisibility(found.isEmpty() ? View.GONE : View.VISIBLE);
         for (Discovery.Found f : found) {
             LinearLayout r = Ui.row(this); r.setPadding(Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 10)); r.setBackground(Ui.round(Ui.CARD, Ui.EDGE, 14, this));
-            LinearLayout t = Ui.col(this); t.addView(Ui.text(this, f.host, 15, Ui.TEXT, true)); t.addView(Ui.text(this, f.url.replace("http://", ""), 12, Ui.MUTED, false));
+            LinearLayout t = Ui.col(this); t.addView(Ui.text(this, Store.display(this, f.host), 15, Ui.TEXT, true)); t.addView(Ui.text(this, f.url.replace("http://", ""), 12, Ui.MUTED, false));
             r.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
             Button go = Ui.button(this, "Vincular", true); go.setOnClickListener(v -> pairDialog(f.host, f.url)); r.addView(go);
             foundList.addView(r, Ui.mt(this, 8));
@@ -170,7 +170,7 @@ public class MainActivity extends Activity {
     }
 
     private void confirmRemove(Store.Peer p) {
-        Ui.dialog(this, "Desvincular " + p.host, "Este celular dejará de ver y controlar ese equipo. Podrás vincularlo otra vez cuando quieras.", null, "Desvincular", () -> { ListenService.stopListening(this, p.host); Store.remove(this, p.host); });
+        Ui.dialog(this, "Desvincular " + Store.display(this, p.host), "Este celular dejará de ver y controlar ese equipo. Podrás vincularlo otra vez cuando quieras.", null, "Desvincular", () -> { ListenService.stopListening(this, p.host); Store.remove(this, p.host); });
     }
 
     // Un solo servidor de audio a la vez: elegirlo apaga los demás (incluido este celular).

@@ -106,16 +106,19 @@ public static class Pulse
     }
 
     // ---- Música (MPRIS) ----
-    // Formato pedido a playerctl: reproductor<TAB>estado<TAB>artista<TAB>título
-    public const string MediaFormat = "{{playerName}}\t{{status}}\t{{artist}}\t{{title}}";
+    // Formato pedido a playerctl: reproductor<TAB>estado<TAB>artista<TAB>álbum<TAB>posición(µs)<TAB>duración(µs)<TAB>título
+    public const string MediaFormat = "{{playerName}}\t{{status}}\t{{artist}}\t{{album}}\t{{position}}\t{{mpris:length}}\t{{title}}";
 
     public static MediaInfo? ParseMedia(string? line)
     {
         if (string.IsNullOrWhiteSpace(line)) return null;
-        var p = line.TrimEnd('\r', '\n').Split('\t', 4);
-        if (p.Length < 4) return null;
-        var title = p[3].Trim(); var artist = p[2].Trim();
-        return new MediaInfo(Pretty(p[0]), title == "" ? null : title, artist == "" ? null : artist, p[1].Trim() is "Playing" ? "Playing" : p[1].Trim() is "Paused" ? "Paused" : "Stopped");
+        var p = line.TrimEnd('\r', '\n').Split('\t', 7);
+        if (p.Length < 7) return null;
+        var title = p[6].Trim(); var artist = p[2].Trim(); var album = p[3].Trim();
+        double? dur = long.TryParse(p[5].Trim(), out var d) && d > 0 && d < 86_400_000_000L ? Math.Round(d / 1e6) : null;
+        double? pos = dur is not null && long.TryParse(p[4].Trim(), out var ps) && ps >= 0 ? Math.Min(dur.Value, Math.Round(ps / 1e6)) : null;
+        return new MediaInfo(Pretty(p[0]), title == "" ? null : title, artist == "" ? null : artist, p[1].Trim() is "Playing" ? "Playing" : p[1].Trim() is "Paused" ? "Paused" : "Stopped",
+            album == "" ? null : album, pos, dur);
     }
 
     static string Pretty(string player)

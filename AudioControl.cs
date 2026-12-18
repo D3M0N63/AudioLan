@@ -5,7 +5,19 @@ using Windows.Media.Control;
 
 namespace AudioLan;
 
-public record MediaInfo(string? App, string? Title, string? Artist, string Status);
+public record MediaInfo(string? App, string? Title, string? Artist, string Status, string? Album = null, double? Position = null, double? Duration = null)
+{
+    // «Spotify.exe», «chrome.exe» o «Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic» -> un nombre legible.
+    public static string? FriendlyApp(string? app)
+    {
+        if (string.IsNullOrWhiteSpace(app)) return null;
+        var n = app.Split('!')[^1].Split('\\')[^1];
+        if (n.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) n = n[..^4];
+        n = n.Split('_')[0]; if (n.Contains('.')) n = n.Split('.')[^1];
+        if (n.Length == 0) return app;
+        return n.ToLowerInvariant() switch { "zunemusic" => "Reproductor multimedia", "chrome" => "Chrome", "msedge" => "Edge", "firefox" => "Firefox", "zunevideo" => "Películas y TV", _ => char.ToUpperInvariant(n[0]) + n[1..] };
+    }
+}
 public record AppSession(string Id, string Name, int Volume, bool Muted, bool Playing);
 public record AudioState(string Host, int Volume, bool Muted, MediaInfo? Media, bool AudioServer = false);
 
@@ -108,7 +120,15 @@ public static class AudioControl
         if (s is null) return null;
         var props = await s.TryGetMediaPropertiesAsync();
         var status = s.GetPlaybackInfo().PlaybackStatus.ToString();
-        return new MediaInfo(s.SourceAppUserModelId, props.Title, props.Artist, status);
+        double? pos = null, dur = null;
+        try
+        {
+            var tl = s.GetTimelineProperties();
+            var span = (tl.EndTime - tl.StartTime).TotalSeconds;
+            if (span > 0 && span < 86400) { dur = Math.Round(span); pos = Math.Round(Math.Clamp((tl.Position - tl.StartTime).TotalSeconds, 0, span)); }
+        }
+        catch { }
+        return new MediaInfo(s.SourceAppUserModelId, props.Title, props.Artist, status, string.IsNullOrWhiteSpace(props.AlbumTitle) ? null : props.AlbumTitle, pos, dur);
     }
 
     public static async Task<bool> MediaCommandAsync(string cmd)

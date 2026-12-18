@@ -48,25 +48,29 @@ class PcCard : Border
 {
     public readonly string? Host;
     readonly ApiClient api; readonly Func<Task> refresh;
-    readonly TextBlock title, sub, vv, pillText;
+    readonly TextBlock title, sub, meta, vv, pillText, nm;
+    string realName;
     readonly Border pillBox, pillDot, cover;
     readonly Avalonia.Controls.Shapes.Path note;
     readonly Button prev, play, next, mute, remove, listenBtn, srvBtn, appsBtn, deskBtn;
     readonly Slider vol; readonly Grid controls, actions, extras; readonly StackPanel appsPanel; readonly TextBlock appsMsg;
     readonly Dictionary<string, AppRow> rows = new();
     public Func<bool, Task>? OnServer;
+    public Func<string, Task>? OnRename;
     bool isServer, muted, listeningHere, expanded, updating;
     DateTime touched = DateTime.MinValue, lastSend = DateTime.MinValue;
 
     public PcCard(string? host, string displayName, ApiClient api, Func<Task> refresh, Func<string, Task<bool>> confirmRemove)
     {
-        Host = host; this.api = api; this.refresh = refresh;
+        Host = host; this.api = api; this.refresh = refresh; realName = displayName;
         Background = T.Card; BorderBrush = T.Edge; BorderThickness = new Thickness(1); CornerRadius = new CornerRadius(16); Padding = new Thickness(20, 18, 20, 14);
         Margin = new Thickness(0, 0, 0, 14);
 
         // Cabecera: nombre y etiqueta a la izquierda; estado y desvincular a la derecha
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), MinHeight = 30 };
-        var nm = T.Label(displayName, 16, FontWeight.Bold); nm.VerticalAlignment = VerticalAlignment.Center;
+        nm = T.Label(Aliases.Display(displayName), 16, FontWeight.Bold); nm.VerticalAlignment = VerticalAlignment.Center;
+        nm.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand); ToolTip.SetTip(nm, "Clic para cambiar el nombre (solo en esta app)");
+        nm.PointerPressed += async (_, _) => { if (OnRename is not null) { await OnRename(realName); SetName(realName); await refresh(); } };
         var tag = new Border { Background = T.Field, CornerRadius = new CornerRadius(6), Padding = new Thickness(7, 2), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
             IsVisible = host is null, Child = T.Label("ESTA PC", 10, FontWeight.Bold, T.Muted) };
         var left = new StackPanel { Orientation = Orientation.Horizontal, Children = { nm, tag } };
@@ -82,9 +86,9 @@ class PcCard : Border
         // Ahora suena: portada con nota, título y artista
         note = T.Icon("M9,18 V6 L19,4 V16 M9,18 A2.5,2.5 0 1 1 4,18 A2.5,2.5 0 0 1 9,18 M19,16 A2.5,2.5 0 1 1 14,16 A2.5,2.5 0 0 1 19,16", T.Muted, 24, true);
         cover = new Border { Width = 54, Height = 54, CornerRadius = new CornerRadius(12), Background = T.Field, BorderBrush = T.Edge, BorderThickness = new Thickness(1), Child = note, VerticalAlignment = VerticalAlignment.Center };
-        title = T.Label("", 15, FontWeight.SemiBold); sub = T.Label("", 12.5, FontWeight.Normal, T.Muted);
+        title = T.Label("", 15, FontWeight.SemiBold); sub = T.Label("", 12.5, FontWeight.Normal, T.Muted); meta = T.Label("", 11.5, FontWeight.Normal, T.Muted);
         title.TextWrapping = TextWrapping.Wrap; title.TextTrimming = TextTrimming.CharacterEllipsis; title.MaxHeight = 40;
-        var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2, Margin = new Thickness(14, 0, 0, 0), Children = { title, sub } };
+        var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2, Margin = new Thickness(14, 0, 0, 0), Children = { title, sub, meta } };
         var playing = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(0, 14, 0, 0) };
         Grid.SetColumn(cover, 0); Grid.SetColumn(texts, 1); playing.Children.Add(cover); playing.Children.Add(texts);
 
@@ -153,6 +157,14 @@ class PcCard : Border
         }
     }
 
+    public void SetName(string real) { realName = real; var shown = Aliases.Display(real); if (nm.Text != shown) nm.Text = shown; }
+
+    static string Clock(double? sec)
+    {
+        var t = TimeSpan.FromSeconds(Math.Max(0, sec ?? 0));
+        return t.TotalHours >= 1 ? $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}" : $"{t.Minutes}:{t.Seconds:00}";
+    }
+
     void SetPill(string text, IBrush c) { pillText.Text = text; pillText.Foreground = c == T.Muted ? T.Muted : T.Text; pillDot.Background = c; }
 
     public void Apply(bool online, string? error, AudioState? s, List<ListenState>? listen, bool localIsServer)
@@ -177,7 +189,7 @@ class PcCard : Border
         if (!up)
         {
             SetPill(error == "token" ? "Token rechazado" : "Sin conexión", T.Bad);
-            controls.IsVisible = false; cover.Opacity = 0.5; note.Stroke = T.Bad; sub.Text = "";
+            controls.IsVisible = false; cover.Opacity = 0.5; note.Stroke = T.Bad; sub.Text = ""; meta.Text = "";
             title.Foreground = T.Muted; title.FontWeight = FontWeight.Normal; title.FontSize = 13;
             title.Text = error == "token" ? "Este equipo no acepta el token guardado. Desvincúlalo y vuelve a vincularlo." : "No responde. Comprueba que AudioLan esté abierto allí y el firewall permitido.";
             return;
@@ -191,8 +203,14 @@ class PcCard : Border
         var m = s.Media; bool on = m?.Status == "Playing";
         play.Content = T.Icon(on ? T.Pause : T.Play, T.AccentText, 48 * 0.42);
         note.Stroke = on ? T.Accent : T.Muted; cover.BorderBrush = on ? T.Accent : T.Edge;
-        if (m is null || string.IsNullOrWhiteSpace(m.Title)) { title.Text = "Sin reproducción"; title.Foreground = T.Muted; sub.Text = ""; }
-        else { title.Text = m.Title; title.Foreground = T.Text; sub.Text = string.IsNullOrWhiteSpace(m.Artist) ? (m.App ?? "") : m.Artist; }
+        if (m is null || string.IsNullOrWhiteSpace(m.Title)) { title.Text = "Sin reproducción"; title.Foreground = T.Muted; sub.Text = ""; meta.Text = ""; }
+        else
+        {
+            title.Text = m.Title; title.Foreground = T.Text;
+            sub.Text = string.Join("  ·  ", new[] { m.Artist, m.Album }.Where(x => !string.IsNullOrWhiteSpace(x)));
+            var clock = m.Duration is > 0 ? $"{Clock(m.Position)} / {Clock(m.Duration)}" : "";
+            meta.Text = string.Join("  ·  ", new[] { MediaInfo.FriendlyApp(m.App), clock }.Where(x => !string.IsNullOrWhiteSpace(x)));
+        }
     }
 }
 
@@ -269,6 +287,23 @@ public class MainWindow : Window
 
     public void ShowFront() { FitMax(); Show(); if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal; Activate(); if (!timer.IsEnabled) timer.Start(); _ = Refresh(); }
 
+    async Task Rename(string host)
+    {
+        var dlg = new Window { Title = "Cambiar nombre", Width = 400, SizeToContent = SizeToContent.Height, Background = T.Bg, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner, Icon = Icon };
+        var head = T.Label("Nombre de esta PC en la app", 15, FontWeight.Bold);
+        var info = T.Label($"Solo cambia cómo la ves aquí. Su nombre real sigue siendo «{host}».", 12.5, FontWeight.Normal, T.Muted); info.TextWrapping = TextWrapping.Wrap; info.TextTrimming = TextTrimming.None;
+        var box = T.Input(host); box.MaxLength = Aliases.MaxLength; box.Text = Aliases.Has(host) ? Aliases.Display(host) : ""; box.Margin = new Thickness(0, 12, 0, 0);
+        var save = T.Btn("Guardar", true, 36); var reset = T.Btn("Restablecer", false, 36); reset.IsEnabled = Aliases.Has(host);
+        void Save() { Aliases.Set(host, box.Text); dlg.Close(); }
+        save.Click += (_, _) => Save(); reset.Click += (_, _) => { Aliases.Set(host, null); dlg.Close(); };
+        box.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) Save(); };
+        var row = new UniformGrid { Columns = 2, Margin = new Thickness(0, 16, 0, 0), Children = { reset, save } };
+        save.Margin = new Thickness(4, 0, 0, 0); reset.Margin = new Thickness(0, 0, 4, 0);
+        dlg.Content = new StackPanel { Margin = new Thickness(22), Children = { head, info, box, row } };
+        dlg.Opened += (_, _) => { box.Focus(); box.SelectAll(); };
+        await dlg.ShowDialog(this);
+    }
+
     async Task<bool> Confirm(string host)
     {
         var yes = false;
@@ -303,10 +338,10 @@ public class MainWindow : Window
             var live = new HashSet<string> { "" };
             bool localServer = d.Local.AudioServer;
             var tasks = new List<Task>();
-            var local = Card("", null, d.Local.Host); local.Apply(true, null, d.Local, d.Listening, false); tasks.Add(local.RefreshAppsAsync());
+            var local = Card("", null, d.Local.Host); local.SetName(d.Local.Host); local.Apply(true, null, d.Local, d.Listening, false); tasks.Add(local.RefreshAppsAsync());
             foreach (var p in d.Paired)
             {
-                live.Add(p.Host); var c = Card(p.Host, p.Host, p.Host); c.Apply(p.Online, p.Error, p.State, d.Listening, localServer);
+                live.Add(p.Host); var c = Card(p.Host, p.Host, p.Host); c.SetName(p.Host); c.Apply(p.Online, p.Error, p.State, d.Listening, localServer);
                 if (p.Online) tasks.Add(c.RefreshAppsAsync());
             }
             await Task.WhenAll(tasks);
@@ -315,8 +350,8 @@ public class MainWindow : Window
             int total = 1 + d.Paired.Count, up = 1 + d.Paired.Count(p => p.Online);
             summary.Text = total == 1 ? "Solo esta PC" : up == total ? $"{total} equipos en línea" : $"{up} de {total} equipos en línea";
             var srv = d.Paired.Where(p => p.State?.AudioServer == true).Select(p => p.Host).Concat(d.Local.AudioServer ? new[] { d.Local.Host } : Array.Empty<string>()).FirstOrDefault();
-            if (srv is not null) summary.Text += $" · servidor de audio: {srv}";
-            else if (d.Listening?.Where(l => l.State == "connected").Select(l => l.Host).ToList() is { Count: > 0 } ls) summary.Text += $" · escuchando a {string.Join(", ", ls)}";
+            if (srv is not null) summary.Text += $" · servidor de audio: {Aliases.Display(srv)}";
+            else if (d.Listening?.Where(l => l.State == "connected").Select(l => l.Host).ToList() is { Count: > 0 } ls) summary.Text += $" · escuchando a {string.Join(", ", ls.Select(Aliases.Display))}";
         }
         finally { busy = false; }
     }
@@ -339,7 +374,7 @@ public class MainWindow : Window
     PcCard Card(string key, string? host, string title)
     {
         if (cards.TryGetValue(key, out var c)) return c;
-        c = new PcCard(host, title, api, Refresh, Confirm) { OnServer = on => SetAudioServer(host, on) };
+        c = new PcCard(host, title, api, Refresh, Confirm) { OnServer = on => SetAudioServer(host, on), OnRename = Rename };
         cards[key] = c; pairedPanel.Children.Add(c);
         return c;
     }
@@ -356,7 +391,7 @@ public class MainWindow : Window
             b.Click += async (_, _) => await TryAdd(f.Url, tok.Text ?? "", m);
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 10, 0, 0) };
             tok.Margin = new Thickness(0, 0, 8, 0); Grid.SetColumn(tok, 0); Grid.SetColumn(b, 1); row.Children.Add(tok); row.Children.Add(b);
-            var card = T.CardBox(new StackPanel { Children = { T.Label(f.Host, 15, FontWeight.Bold), T.Label(f.Url.Replace("http://", ""), 12, FontWeight.Normal, T.Muted), row, m } });
+            var card = T.CardBox(new StackPanel { Children = { T.Label(Aliases.Display(f.Host), 15, FontWeight.Bold), T.Label(f.Url.Replace("http://", ""), 12, FontWeight.Normal, T.Muted), row, m } });
             card.Margin = new Thickness(0, 0, 0, 14); card.CornerRadius = new CornerRadius(16);
             foundCards[f.Host] = card; foundPanel.Children.Add(card);
         }
