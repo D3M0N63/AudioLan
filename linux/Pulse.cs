@@ -138,6 +138,6 @@ public static class Pulse
     public static AudioState GetState()
     {
         var (v, m) = GetVolume();
-        return new AudioState(Environment.MachineName, v, m, GetMedia(), SettingsStore.Current.AudioServer == true);
+        return new AudioState(Environment.MachineName, v, m, GetMedia(), SettingsStore.Current.AudioServer == true, Aliases.Own);
     }
 }

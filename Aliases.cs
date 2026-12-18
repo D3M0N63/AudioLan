@@ -2,41 +2,49 @@ using System.Text.Json;
 
 namespace AudioLan;
 
-// Nombres personalizados de las PCs: se guardan solo en este equipo y solo cambian cómo las ve esta app.
-// El nombre real (el que anuncia la PC en la red) no se toca, así que no afecta a vinculaciones ni a otras PCs.
+// Nombre personalizado de ESTA PC. Se publica en /api/state, así que todas las PCs y celulares vinculados la ven con ese nombre.
+// El nombre real (el que anuncia en la red y con el que se vincula) no cambia.
 public static class Aliases
 {
     public const int MaxLength = 40;
-    static readonly object gate = new();
     static string file = "";
-    static Dictionary<string, string> map = new(StringComparer.OrdinalIgnoreCase);
+    static string? own;
     public static event Action? Changed;
+
+    public static string? Own => own;
 
     public static void Init(string dir)
     {
-        file = Path.Combine(dir, "aliases.json");
+        file = Path.Combine(dir, "alias.txt");
         try
         {
-            if (File.Exists(file))
-                map = new(JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(file)) ?? new(), StringComparer.OrdinalIgnoreCase);
+            if (File.Exists(file)) own = Clean(File.ReadAllText(file));
+            else
+            {
+                // 1.18.0 guardaba alias locales por equipo; si había uno para esta PC, se conserva.
+                var old = Path.Combine(dir, "aliases.json");
+                if (File.Exists(old) && JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(old)) is { } m
+                    && m.FirstOrDefault(kv => kv.Key.Equals(Environment.MachineName, StringComparison.OrdinalIgnoreCase)).Value is { } a)
+                    own = Clean(a);
+                if (own is not null) File.WriteAllText(file, own);
+                try { File.Delete(old); } catch { }          // solo se migra una vez
+            }
         }
         catch { }
     }
 
-    // El nombre a mostrar: el alias si hay, y si no el nombre real.
-    public static string Display(string host) { lock (gate) return map.TryGetValue(host, out var a) && a.Length > 0 ? a : host; }
-    public static bool Has(string host) { lock (gate) return map.ContainsKey(host); }
-
-    // Un alias vacío o igual al nombre real lo quita.
-    public static void Set(string host, string? alias)
+    public static string? Clean(string? s)
     {
-        alias = (alias ?? "").Trim();
-        if (alias.Length > MaxLength) alias = alias[..MaxLength];
-        lock (gate)
-        {
-            if (alias.Length == 0 || alias.Equals(host, StringComparison.Ordinal)) map.Remove(host); else map[host] = alias;
-            try { if (file.Length > 0) File.WriteAllText(file, JsonSerializer.Serialize(map)); } catch { }
-        }
+        s = (s ?? "").Trim();
+        if (s.Length > MaxLength) s = s[..MaxLength].TrimEnd();
+        return s.Length == 0 || s.Equals(Environment.MachineName, StringComparison.Ordinal) ? null : s;
+    }
+
+    // Vacío o igual al nombre real lo quita.
+    public static void SetOwn(string? alias)
+    {
+        own = Clean(alias);
+        try { if (own is null) File.Delete(file); else File.WriteAllText(file, own); } catch { }
         Changed?.Invoke();
     }
 }

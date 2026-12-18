@@ -19,7 +19,7 @@ public record MediaInfo(string? App, string? Title, string? Artist, string Statu
     }
 }
 public record AppSession(string Id, string Name, int Volume, bool Muted, bool Playing);
-public record AudioState(string Host, int Volume, bool Muted, MediaInfo? Media, bool AudioServer = false);
+public record AudioState(string Host, int Volume, bool Muted, MediaInfo? Media, bool AudioServer = false, string? Alias = null);
 
 public static class AudioControl
 {
@@ -149,6 +149,6 @@ public static class AudioControl
     public static async Task<AudioState> GetStateAsync()
     {
         var (v, m) = GetVolume();
-        return new AudioState(Environment.MachineName, v, m, await GetMediaAsync(), SettingsStore.Current.AudioServer == true);
+        return new AudioState(Environment.MachineName, v, m, await GetMediaAsync(), SettingsStore.Current.AudioServer == true, Aliases.Own);
     }
 }

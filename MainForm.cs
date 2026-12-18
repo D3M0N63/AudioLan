@@ -43,7 +43,7 @@ public class PcCard : RoundPanel
 {
     public readonly string? Host;
     readonly Label name, tag, title, sub, meta;
-    string realName;
+    string realName; string? alias;
     readonly Pill pill = new();
     readonly IconButton prev = new(34), play = new(42), next = new(34), mute = new(34), remove = new(28);
     readonly Slider vol = new();
@@ -66,10 +66,16 @@ public class PcCard : RoundPanel
     {
         this.api = api; Host = host; realName = displayName; Width = width; baseHeight = (host is null ? 184 : 268) + 30 + 12; Height = baseHeight; Margin = new Padding(0, 0, 0, 12);
         var f = Theme.F(11.5f, FontStyle.Bold);
-        var shown = Aliases.Display(displayName);
+        var shown = displayName;
         name = Theme.Lbl(shown, f, Theme.Text, Fill, 20, 16, TextRenderer.MeasureText(shown, f).Width + 6, 24);
-        name.Cursor = Cursors.Hand; new ToolTip().SetToolTip(name, "Clic para cambiar el nombre (solo en esta app)");
-        name.Click += (_, _) => { using var f2 = new RenameForm(realName); f2.ShowDialog(FindForm()); SetName(realName); _ = refresh(); };
+        name.Cursor = Cursors.Hand; new ToolTip().SetToolTip(name, "Clic para cambiar el nombre (se ve igual en todas tus PCs)");
+        name.Click += async (_, _) =>
+        {
+            using var f2 = new RenameForm(realName, alias);
+            if (f2.ShowDialog(FindForm()) != DialogResult.OK) return;
+            await api.PostAsync(host, "alias", new { name = f2.Result });      // la PC guarda su nombre y todas las demás lo leen de su estado
+            await refresh();
+        };
         tag = Theme.Lbl(host is null ? "ESTA PC" : "", Theme.F(7.5f, FontStyle.Bold), Theme.Muted, Fill, name.Right + 6, 21, 60, 16);
 
         remove.Glyph = "\uE711"; remove.GlyphSize = 9; remove.Tint = Theme.Muted; remove.Visible = host is not null;
@@ -143,10 +149,11 @@ public class PcCard : RoundPanel
     }
 
     // El alias puede cambiar en cualquier momento (también desde otra ventana): se vuelve a leer en cada refresco.
-    public void SetName(string real)
+    public void SetName(string real, AudioState? s)
     {
         realName = real;
-        var shown = Aliases.Display(real);
+        if (s is not null) alias = string.IsNullOrWhiteSpace(s.Alias) ? null : s.Alias;      // sin conexión se conserva el último nombre conocido
+        var shown = alias ?? real;
         if (name.Text == shown) return;
         name.Text = shown; name.Width = TextRenderer.MeasureText(shown, name.Font).Width + 6; tag.Left = name.Right + 6;
     }
@@ -239,6 +246,8 @@ public class MainForm : Form
     readonly System.Windows.Forms.Timer timer = new() { Interval = 2000 };
     bool busy;
     public bool Quitting;
+    Dictionary<string, string> aliasOf = new(StringComparer.OrdinalIgnoreCase);
+    string Disp(string host) => aliasOf.TryGetValue(host, out var a) ? a : host;
 
     int W => Math.Max(440, outer.ClientSize.Width - outer.Padding.Horizontal);
 
@@ -396,18 +405,20 @@ public class MainForm : Form
             var d = await api.PeersAsync();
             if (d is null) { summary.Text = "El agente local no responde"; return; }
             var live = new HashSet<string> { "" };
+            aliasOf = d.Paired.Where(p => !string.IsNullOrWhiteSpace(p.State?.Alias)).ToDictionary(p => p.Host, p => p.State!.Alias!, StringComparer.OrdinalIgnoreCase);
+            if (!string.IsNullOrWhiteSpace(d.Local.Alias)) aliasOf[d.Local.Host] = d.Local.Alias;
             var appTasks = new List<Task>();
             bool localServer = d.Local.AudioServer;
-            var local = Card("", null, d.Local.Host); local.SetName(d.Local.Host); local.Apply(true, null, d.Local, d.Listening, false); appTasks.Add(local.RefreshAppsAsync());
-            foreach (var p in d.Paired) { live.Add(p.Host); var c = Card(p.Host, p.Host, p.Host); c.SetName(p.Host); c.Apply(p.Online, p.Error, p.State, d.Listening, localServer); if (p.Online) appTasks.Add(c.RefreshAppsAsync()); }
+            var local = Card("", null, d.Local.Host); local.SetName(d.Local.Host, d.Local); local.Apply(true, null, d.Local, d.Listening, false); appTasks.Add(local.RefreshAppsAsync());
+            foreach (var p in d.Paired) { live.Add(p.Host); var c = Card(p.Host, p.Host, p.Host); c.SetName(p.Host, p.State); c.Apply(p.Online, p.Error, p.State, d.Listening, localServer); if (p.Online) appTasks.Add(c.RefreshAppsAsync()); }
             await Task.WhenAll(appTasks);
             foreach (var k in cards.Keys.Where(k => !live.Contains(k)).ToList()) { pairedFlow.Controls.Remove(cards[k]); cards[k].Dispose(); cards.Remove(k); }
             RenderFound(d.Found);
             int total = 1 + d.Paired.Count, up = 1 + d.Paired.Count(p => p.Online);
             summary.Text = total == 1 ? "Solo esta PC" : up == total ? $"{total} equipos en línea" : $"{up} de {total} equipos en línea";
             var srv = d.Paired.Where(p => p.State?.AudioServer == true).Select(p => p.Host).Concat(d.Local.AudioServer ? new[] { d.Local.Host } : Array.Empty<string>()).FirstOrDefault();
-            if (srv is not null) summary.Text += $" · servidor de audio: {Aliases.Display(srv)}";
-            else if (d.Listening?.Where(l => l.State == "connected").Select(l => l.Host).ToList() is { Count: > 0 } ls) summary.Text += $" · escuchando a {string.Join(", ", ls.Select(Aliases.Display))}";
+            if (srv is not null) summary.Text += $" · servidor de audio: {Disp(srv)}";
+            else if (d.Listening?.Where(l => l.State == "connected").Select(l => l.Host).ToList() is { Count: > 0 } ls) summary.Text += $" · escuchando a {string.Join(", ", ls.Select(Disp))}";
         }
         finally { busy = false; }
     }
@@ -444,7 +455,7 @@ public class MainForm : Form
         foreach (var f in list.Where(f => !foundCards.ContainsKey(f.Host)))
         {
             var p = new RoundPanel { Width = W, Height = 112, Margin = new Padding(0, 0, 0, 12) };
-            var nm = Theme.Lbl(Aliases.Display(f.Host), Theme.F(11.5f, FontStyle.Bold), Theme.Text, p.Fill, 20, 14, 260, 24);
+            var nm = Theme.Lbl(f.Host, Theme.F(11.5f, FontStyle.Bold), Theme.Text, p.Fill, 20, 14, 260, 24);
             var ad = Theme.Lbl(f.Url.Replace("http://", ""), Theme.F(9), Theme.Muted, p.Fill, 20, 38, 260, 18);
             var tok = new Field("Token de ese equipo", W - 40 - 116) { Left = 20, Top = 62, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             var b = new TextButton("Vincular", 108, true) { Left = W - 20 - 108, Top = 63, Anchor = AnchorStyles.Top | AnchorStyles.Right };

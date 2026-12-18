@@ -52,18 +52,11 @@ final class Store {
         List<Peer> l = peers(c); l.removeIf(x -> x.host.equalsIgnoreCase(host)); save(c, l);
     }
 
-    // ---- nombres personalizados: solo cambian cómo se ve la PC en esta app ----
-    static synchronized String alias(Context c, String host) {
-        try { return new JSONObject(p(c).getString("aliases", "{}")).optString(host.toLowerCase(java.util.Locale.ROOT), "").trim(); } catch (Exception e) { return ""; }
-    }
-    static String display(Context c, String host) { String a = alias(c, host); return a.isEmpty() ? host : a; }
-    static synchronized void setAlias(Context c, String host, String alias) {
-        alias = alias == null ? "" : alias.trim(); if (alias.length() > 40) alias = alias.substring(0, 40);
-        try {
-            JSONObject o = new JSONObject(p(c).getString("aliases", "{}")); String k = host.toLowerCase(java.util.Locale.ROOT);
-            if (alias.isEmpty() || alias.equals(host)) o.remove(k); else o.put(k, alias);
-            p(c).edit().putString("aliases", o.toString()).apply();
-        } catch (Exception ignored) { }
+    // ---- nombre personalizado de ESTE celular: lo publica /api/state y lo ven todas las PCs vinculadas ----
+    static String ownAlias(Context c) { return p(c).getString("alias", "").trim(); }
+    static void setOwnAlias(Context c, String a) {
+        a = a == null ? "" : a.trim(); if (a.length() > 40) a = a.substring(0, 40).trim();
+        p(c).edit().putString("alias", a).apply();
     }
 
     // ---- ajustes ----

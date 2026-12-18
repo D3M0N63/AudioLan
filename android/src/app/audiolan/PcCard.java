@@ -16,7 +16,7 @@ final class PcCard extends LinearLayout {
     interface Actions { void remove(Store.Peer p); void setServer(Store.Peer p, boolean on); }
 
     final Store.Peer peer; private final Activity act; private final Actions actions;
-    private final TextView title, sub, meta, vv, pillText, appsMsg, nameView; private final View pillDot;
+    private final TextView title, sub, meta, vv, pillText, appsMsg, nameView; private String alias; private final View pillDot;
     private final ImageButton play, mute; private final SeekBar vol;
     private final Button listenBtn, srvBtn, deskBtn, appsBtn; private final LinearLayout controls, appsPanel, actionRow;
     private boolean muted, playing, online, isServer, expanded, appsLoading; private long touched, lastSend;
@@ -27,7 +27,7 @@ final class PcCard extends LinearLayout {
         setOrientation(VERTICAL); setPadding(Ui.dp(a, 18), Ui.dp(a, 16), Ui.dp(a, 18), Ui.dp(a, 12)); setBackground(Ui.round(Ui.CARD, Ui.EDGE, 16, a));
 
         LinearLayout head = Ui.row(a);
-        nameView = Ui.text(a, Store.display(a, p.host), 17, Ui.TEXT, true); nameView.setSingleLine(true); nameView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        nameView = Ui.text(a, p.host, 17, Ui.TEXT, true); nameView.setSingleLine(true); nameView.setEllipsize(android.text.TextUtils.TruncateAt.END);
         nameView.setOnClickListener(v -> rename());      // tocar el nombre lo cambia (solo en esta app)
         head.addView(nameView, new LayoutParams(0, -2, 1));
         LinearLayout pill = Ui.row(a); pill.setBackground(Ui.round(Ui.FIELD, Ui.EDGE, 14, a)); pill.setPadding(Ui.dp(a, 10), Ui.dp(a, 5), Ui.dp(a, 12), Ui.dp(a, 5));
@@ -95,9 +95,9 @@ final class PcCard extends LinearLayout {
 
     private void rename() {
         EditText in = Ui.input(act, peer.host); in.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(40)});
-        String cur = Store.alias(act, peer.host); in.setText(cur); in.setSelection(cur.length());
-        Ui.dialog(act, "Nombre en esta app", "Solo cambia cómo ves esta PC aquí; su nombre real sigue siendo «" + peer.host + "». Déjalo vacío para volver al nombre real.", in, "Guardar",
-                () -> { Store.setAlias(act, peer.host, in.getText().toString()); nameView.setText(Store.display(act, peer.host)); });
+        String cur = alias == null ? "" : alias; in.setText(cur); in.setSelection(cur.length());
+        Ui.dialog(act, "Nombre de esta PC", "Se verá igual en todas las PCs y celulares vinculados; su nombre real sigue siendo «" + peer.host + "». Déjalo vacío para volver al nombre real.", in, "Guardar",
+                () -> { String n = in.getText().toString().trim(); post("/api/alias", "{\"name\":" + JSONObject.quote(n) + "}"); alias = n.isEmpty() ? null : n; nameView.setText(alias == null ? peer.host : alias); });
     }
 
     private static String clock(double sec) { long s = Math.max(0, Math.round(sec)); return s >= 3600 ? String.format(java.util.Locale.ROOT, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String.format(java.util.Locale.ROOT, "%d:%02d", s / 60, s % 60); }
@@ -106,7 +106,8 @@ final class PcCard extends LinearLayout {
     // Estado recibido de /api/state (o error: "offline" / "token").
     void update(JSONObject s, String error) {
         online = s != null;
-        nameView.setText(Store.display(act, peer.host));
+        if (s != null) { alias = clean(s.optString("alias", "")); }       // sin conexión se conserva el último nombre conocido
+        nameView.setText(alias == null ? peer.host : alias);
         setAlpha(online ? 1f : 0.7f);
         if (!online) {
             pillText.setText(error != null && error.equals("token") ? "Token distinto" : "Sin conexión"); pillText.setTextColor(Ui.MUTED); pillDot.setBackground(Ui.round(error != null && error.equals("token") ? Ui.BAD : Ui.MUTED, 0, 4, act));

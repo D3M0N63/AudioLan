@@ -51,6 +51,7 @@ api.AddEndpointFilter(async (ctx, next) =>
 api.MapGet("/state", async () => Results.Ok(await AudioControl.GetStateAsync()));
 api.MapPost("/volume", (VolumeReq r) => { AudioControl.SetVolume(r.Value); return Results.Ok(); });
 api.MapPost("/mute", (MuteReq r) => { AudioControl.SetMute(r.Muted); return Results.Ok(); });
+api.MapPost("/alias", (AliasReq r) => { Aliases.SetOwn(r.Name); return Results.Ok(); });
 api.MapPost("/media/{cmd}", async (string cmd) =>
     await AudioControl.MediaCommandAsync(cmd) ? Results.Ok() : Results.NotFound());
 
@@ -297,6 +298,7 @@ Environment.Exit(0);
 
 record VolumeReq(int Value);
 record MuteReq(bool Muted);
+record AliasReq(string? Name);
 record ListenReq(string Host);
 record AppVolumeReq(string Id, int Value);
 record AppMuteReq(string Id, bool Muted);

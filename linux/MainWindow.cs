@@ -49,14 +49,14 @@ class PcCard : Border
     public readonly string? Host;
     readonly ApiClient api; readonly Func<Task> refresh;
     readonly TextBlock title, sub, meta, vv, pillText, nm;
-    string realName;
+    string realName; string? alias;
     readonly Border pillBox, pillDot, cover;
     readonly Avalonia.Controls.Shapes.Path note;
     readonly Button prev, play, next, mute, remove, listenBtn, srvBtn, appsBtn, deskBtn;
     readonly Slider vol; readonly Grid controls, actions, extras; readonly StackPanel appsPanel; readonly TextBlock appsMsg;
     readonly Dictionary<string, AppRow> rows = new();
     public Func<bool, Task>? OnServer;
-    public Func<string, Task>? OnRename;
+    public Func<string?, string, string?, Task>? OnRename;      // host (null = esta PC), nombre real, alias actual
     bool isServer, muted, listeningHere, expanded, updating;
     DateTime touched = DateTime.MinValue, lastSend = DateTime.MinValue;
 
@@ -68,9 +68,9 @@ class PcCard : Border
 
         // Cabecera: nombre y etiqueta a la izquierda; estado y desvincular a la derecha
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), MinHeight = 30 };
-        nm = T.Label(Aliases.Display(displayName), 16, FontWeight.Bold); nm.VerticalAlignment = VerticalAlignment.Center;
-        nm.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand); ToolTip.SetTip(nm, "Clic para cambiar el nombre (solo en esta app)");
-        nm.PointerPressed += async (_, _) => { if (OnRename is not null) { await OnRename(realName); SetName(realName); await refresh(); } };
+        nm = T.Label(displayName, 16, FontWeight.Bold); nm.VerticalAlignment = VerticalAlignment.Center;
+        nm.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand); ToolTip.SetTip(nm, "Clic para cambiar el nombre (se ve igual en todas tus PCs)");
+        nm.PointerPressed += async (_, _) => { if (OnRename is not null) { await OnRename(Host, realName, alias); await refresh(); } };
         var tag = new Border { Background = T.Field, CornerRadius = new CornerRadius(6), Padding = new Thickness(7, 2), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
             IsVisible = host is null, Child = T.Label("ESTA PC", 10, FontWeight.Bold, T.Muted) };
         var left = new StackPanel { Orientation = Orientation.Horizontal, Children = { nm, tag } };
@@ -157,7 +157,12 @@ class PcCard : Border
         }
     }
 
-    public void SetName(string real) { realName = real; var shown = Aliases.Display(real); if (nm.Text != shown) nm.Text = shown; }
+    public void SetName(string real, AudioState? s)
+    {
+        realName = real;
+        if (s is not null) alias = string.IsNullOrWhiteSpace(s.Alias) ? null : s.Alias;      // sin conexión se conserva el último nombre conocido
+        var shown = alias ?? real; if (nm.Text != shown) nm.Text = shown;
+    }
 
     static string Clock(double? sec)
     {
@@ -287,21 +292,26 @@ public class MainWindow : Window
 
     public void ShowFront() { FitMax(); Show(); if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal; Activate(); if (!timer.IsEnabled) timer.Start(); _ = Refresh(); }
 
-    async Task Rename(string host)
+    Dictionary<string, string> aliasOf = new(StringComparer.OrdinalIgnoreCase);
+    string Disp(string host) => aliasOf.TryGetValue(host, out var a) ? a : host;
+
+    async Task Rename(string? host, string real, string? current)
     {
         var dlg = new Window { Title = "Cambiar nombre", Width = 400, SizeToContent = SizeToContent.Height, Background = T.Bg, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner, Icon = Icon };
-        var head = T.Label("Nombre de esta PC en la app", 15, FontWeight.Bold);
-        var info = T.Label($"Solo cambia cómo la ves aquí. Su nombre real sigue siendo «{host}».", 12.5, FontWeight.Normal, T.Muted); info.TextWrapping = TextWrapping.Wrap; info.TextTrimming = TextTrimming.None;
-        var box = T.Input(host); box.MaxLength = Aliases.MaxLength; box.Text = Aliases.Has(host) ? Aliases.Display(host) : ""; box.Margin = new Thickness(0, 12, 0, 0);
-        var save = T.Btn("Guardar", true, 36); var reset = T.Btn("Restablecer", false, 36); reset.IsEnabled = Aliases.Has(host);
-        void Save() { Aliases.Set(host, box.Text); dlg.Close(); }
-        save.Click += (_, _) => Save(); reset.Click += (_, _) => { Aliases.Set(host, null); dlg.Close(); };
+        var head = T.Label("Nombre de esta PC", 15, FontWeight.Bold);
+        var info = T.Label($"Se verá igual en todas las PCs y celulares vinculados. Su nombre real sigue siendo «{real}».", 12.5, FontWeight.Normal, T.Muted); info.TextWrapping = TextWrapping.Wrap; info.TextTrimming = TextTrimming.None;
+        var box = T.Input(real); box.MaxLength = Aliases.MaxLength; box.Text = current ?? ""; box.Margin = new Thickness(0, 12, 0, 0);
+        var save = T.Btn("Guardar", true, 36); var reset = T.Btn("Restablecer", false, 36); reset.IsEnabled = !string.IsNullOrEmpty(current);
+        string? result = null;
+        void Save() { result = box.Text?.Trim() ?? ""; dlg.Close(); }
+        save.Click += (_, _) => Save(); reset.Click += (_, _) => { result = ""; dlg.Close(); };
         box.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) Save(); };
         var row = new UniformGrid { Columns = 2, Margin = new Thickness(0, 16, 0, 0), Children = { reset, save } };
         save.Margin = new Thickness(4, 0, 0, 0); reset.Margin = new Thickness(0, 0, 4, 0);
         dlg.Content = new StackPanel { Margin = new Thickness(22), Children = { head, info, box, row } };
         dlg.Opened += (_, _) => { box.Focus(); box.SelectAll(); };
         await dlg.ShowDialog(this);
+        if (result is not null) await api.PostAsync(host, "alias", new { name = result });      // la PC guarda su nombre y todas las demás lo leen de su estado
     }
 
     async Task<bool> Confirm(string host)
@@ -336,12 +346,14 @@ public class MainWindow : Window
             var d = await api.PeersAsync();
             if (d is null) { summary.Text = "El agente local no responde"; return; }
             var live = new HashSet<string> { "" };
+            aliasOf = d.Paired.Where(p => !string.IsNullOrWhiteSpace(p.State?.Alias)).ToDictionary(p => p.Host, p => p.State!.Alias!, StringComparer.OrdinalIgnoreCase);
+            if (!string.IsNullOrWhiteSpace(d.Local.Alias)) aliasOf[d.Local.Host] = d.Local.Alias;
             bool localServer = d.Local.AudioServer;
             var tasks = new List<Task>();
-            var local = Card("", null, d.Local.Host); local.SetName(d.Local.Host); local.Apply(true, null, d.Local, d.Listening, false); tasks.Add(local.RefreshAppsAsync());
+            var local = Card("", null, d.Local.Host); local.SetName(d.Local.Host, d.Local); local.Apply(true, null, d.Local, d.Listening, false); tasks.Add(local.RefreshAppsAsync());
             foreach (var p in d.Paired)
             {
-                live.Add(p.Host); var c = Card(p.Host, p.Host, p.Host); c.SetName(p.Host); c.Apply(p.Online, p.Error, p.State, d.Listening, localServer);
+                live.Add(p.Host); var c = Card(p.Host, p.Host, p.Host); c.SetName(p.Host, p.State); c.Apply(p.Online, p.Error, p.State, d.Listening, localServer);
                 if (p.Online) tasks.Add(c.RefreshAppsAsync());
             }
             await Task.WhenAll(tasks);
@@ -350,8 +362,8 @@ public class MainWindow : Window
             int total = 1 + d.Paired.Count, up = 1 + d.Paired.Count(p => p.Online);
             summary.Text = total == 1 ? "Solo esta PC" : up == total ? $"{total} equipos en línea" : $"{up} de {total} equipos en línea";
             var srv = d.Paired.Where(p => p.State?.AudioServer == true).Select(p => p.Host).Concat(d.Local.AudioServer ? new[] { d.Local.Host } : Array.Empty<string>()).FirstOrDefault();
-            if (srv is not null) summary.Text += $" · servidor de audio: {Aliases.Display(srv)}";
-            else if (d.Listening?.Where(l => l.State == "connected").Select(l => l.Host).ToList() is { Count: > 0 } ls) summary.Text += $" · escuchando a {string.Join(", ", ls.Select(Aliases.Display))}";
+            if (srv is not null) summary.Text += $" · servidor de audio: {Disp(srv)}";
+            else if (d.Listening?.Where(l => l.State == "connected").Select(l => l.Host).ToList() is { Count: > 0 } ls) summary.Text += $" · escuchando a {string.Join(", ", ls.Select(Disp))}";
         }
         finally { busy = false; }
     }
@@ -391,7 +403,7 @@ public class MainWindow : Window
             b.Click += async (_, _) => await TryAdd(f.Url, tok.Text ?? "", m);
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 10, 0, 0) };
             tok.Margin = new Thickness(0, 0, 8, 0); Grid.SetColumn(tok, 0); Grid.SetColumn(b, 1); row.Children.Add(tok); row.Children.Add(b);
-            var card = T.CardBox(new StackPanel { Children = { T.Label(Aliases.Display(f.Host), 15, FontWeight.Bold), T.Label(f.Url.Replace("http://", ""), 12, FontWeight.Normal, T.Muted), row, m } });
+            var card = T.CardBox(new StackPanel { Children = { T.Label(f.Host, 15, FontWeight.Bold), T.Label(f.Url.Replace("http://", ""), 12, FontWeight.Normal, T.Muted), row, m } });
             card.Margin = new Thickness(0, 0, 0, 14); card.CornerRadius = new CornerRadius(16);
             foundCards[f.Host] = card; foundPanel.Children.Add(card);
         }

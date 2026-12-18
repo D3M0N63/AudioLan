@@ -72,7 +72,7 @@ final class Agent {
     private String state() throws Exception {
         JSONObject media = new JSONObject().put("app", "Celular").put("title", JSONObject.NULL).put("artist", JSONObject.NULL).put("status", am.isMusicActive() ? "Playing" : "Paused");
         return new JSONObject().put("host", name).put("volume", volumePercent()).put("muted", am.isStreamMute(AudioManager.STREAM_MUSIC))
-                .put("media", media).put("audioServer", Store.audioServer(ctx)).toString();
+                .put("media", media).put("audioServer", Store.audioServer(ctx)).put("alias", Store.ownAlias(ctx).isEmpty() ? JSONObject.NULL : Store.ownAlias(ctx)).toString();
     }
 
     private String settings() throws Exception {
@@ -106,6 +106,7 @@ final class Agent {
             if (o.has("muteSource")) Store.set(ctx, "muteSource", o.optBoolean("muteSource", true));
             return new Object[]{200, settings()};
         }
+        if (post && p.equals("alias")) { Store.setOwnAlias(ctx, new JSONObject(body).optString("name", "")); return new Object[]{200, "{}"}; }
         if (post && p.equals("volume")) {
             int v = Math.max(0, Math.min(100, new JSONObject(body).getInt("value")));
             am.setStreamVolume(AudioManager.STREAM_MUSIC, Math.round(v * am.getStreamMaxVolume(AudioManager.STREAM_MUSIC) / 100f), 0);

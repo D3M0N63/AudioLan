@@ -62,6 +62,7 @@ api.AddEndpointFilter(async (ctx, next) =>
 
 api.MapGet("/state", () => Results.Ok(Pulse.GetState()));
 api.MapPost("/volume", (VolumeReq r) => { Pulse.SetVolume(r.Value); return Results.Ok(); });
+api.MapPost("/alias", (AliasReq r) => { Aliases.SetOwn(r.Name); return Results.Ok(); });
 api.MapPost("/mute", (MuteReq r) => { Pulse.SetMute(r.Muted); return Results.Ok(); });
 api.MapPost("/media/{cmd}", (string cmd) => Pulse.MediaCommand(cmd) ? Results.Ok() : Results.NotFound());
 api.MapGet("/apps", () => Results.Ok(Pulse.GetApps()));
