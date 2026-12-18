@@ -94,6 +94,7 @@ public static class BtTunnel
         try
         {
             using var tcp = new TcpClient { NoDelay = true };
+            if (port == AudioSender.Port) tcp.ReceiveBufferSize = 8192;      // audio: sin colas largas entre el emisor y el enlace Bluetooth
             await tcp.ConnectAsync(IPAddress.Loopback, port);
             await Join(bt, tcp.GetStream());
         }

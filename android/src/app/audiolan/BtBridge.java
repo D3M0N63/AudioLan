@@ -70,6 +70,7 @@ final class BtBridge {
     private static void bridge(BluetoothSocket bt, int port) {
         Socket tcp = new Socket();
         try {
+            if (port == Config.AUDIO_PORT) tcp.setReceiveBufferSize(8192);        // audio: sin colas largas entre el emisor y el enlace Bluetooth
             tcp.connect(new InetSocketAddress("127.0.0.1", port), 3000); tcp.setTcpNoDelay(true);
             Thread up = copy(bt.getInputStream(), tcp.getOutputStream(), bt, tcp);
             Thread down = copy(tcp.getInputStream(), bt.getOutputStream(), bt, tcp);

@@ -126,6 +126,7 @@ public class ShareService extends Service {
             String hello = line(in);
             if (!"AUDIOLAN-STREAM1".equals(hello) && !"AUDIOLAN-STREAM2".equals(hello) && !"AUDIOLAN-STREAM3".equals(hello)) return;
             boolean opus = "AUDIOLAN-STREAM3".equals(hello);
+            if (opus) sock.setSendBufferSize(8192);        // por Bluetooth, un búfer grande guardaría segundos de audio y el retraso crecería
             String given = line(in); if (given == null) return;
             if (!"AUDIOLAN-STREAM1".equals(hello)) line(in);       // «silenciar el otro equipo»: en el celular no se aplica
             if (!MessageDigest.isEqual(given.getBytes(StandardCharsets.UTF_8), Config.token(this).getBytes(StandardCharsets.UTF_8))) return;
@@ -153,19 +154,31 @@ public class ShareService extends Service {
                 }
             } else {
                 io.github.jaredmdobson.concentus.OpusEncoder enc = new io.github.jaredmdobson.concentus.OpusEncoder(48000, 2, io.github.jaredmdobson.concentus.OpusApplication.OPUS_APPLICATION_AUDIO);
-                enc.setBitrate(128000);
-                short[] pcm = new short[1920]; byte[] pkt = new byte[1502]; int fill = 0;
-                while (!stop) {
+                enc.setBitrate(160000); enc.setComplexity(8);         // la codificación cuesta ~10 % de tiempo real en un PC; complejidad 8 deja margen a un celular modesto
+                short[] pcm = new short[1920]; int fill = 0;
+                // La escritura por Bluetooth va en otro hilo y con cola acotada: si el enlace se atasca se descartan los paquetes más viejos
+                // en vez de bloquear la captura (cortes) o acumular retraso.
+                final java.util.concurrent.ArrayBlockingQueue<byte[]> q = new java.util.concurrent.ArrayBlockingQueue<>(25);
+                final boolean[] dead = {false};
+                Thread w = new Thread(() -> {
+                    try { while (!dead[0]) { byte[] p = q.poll(200, java.util.concurrent.TimeUnit.MILLISECONDS); if (p != null) out.write(p); } }
+                    catch (Exception e) { dead[0] = true; }
+                }, "bt-audio-write");
+                w.setDaemon(true); w.start();
+                while (!stop && !dead[0]) {
                     int n = rec.read(buf, fill, buf.length - fill);
                     if (n < 0) break;
                     fill += n;
                     if (fill < buf.length) continue;
                     fill = 0;
                     java.nio.ByteBuffer.wrap(buf).order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(pcm);
+                    byte[] pkt = new byte[1502];
                     int len = enc.encode(pcm, 0, 960, pkt, 2, 1500);
                     pkt[0] = (byte) len; pkt[1] = (byte) (len >> 8);
-                    out.write(pkt, 0, len + 2);
+                    byte[] one = java.util.Arrays.copyOf(pkt, len + 2);
+                    if (!q.offer(one)) { q.poll(); q.offer(one); }
                 }
+                dead[0] = true;
             }
         } catch (Exception ignored) {
         } finally {

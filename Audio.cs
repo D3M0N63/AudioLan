@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
@@ -93,6 +94,7 @@ public class AudioSender : BackgroundService
             var hello = await ReadLine(ns, hs.Token);
             if (hello is not ("AUDIOLAN-STREAM1" or "AUDIOLAN-STREAM2" or "AUDIOLAN-STREAM3")) return;
             bool opus = hello == "AUDIOLAN-STREAM3";
+            if (opus) c.SendBufferSize = 8192;        // por Bluetooth, un búfer grande guardaría segundos de audio y el retraso crecería
             var given = await ReadLine(ns, hs.Token) ?? "";
             var wantMute = hello != "AUDIOLAN-STREAM1" && await ReadLine(ns, hs.Token) == "1";
             if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(given), Encoding.UTF8.GetBytes(token))) return;
@@ -110,7 +112,7 @@ public class AudioSender : BackgroundService
             var tmp = new byte[3840];
             var dead = new TaskCompletionSource();
             IOpusEncoder? enc = null;
-            if (opus) { enc = OpusCodecFactory.CreateEncoder(48000, 2, OpusApplication.OPUS_APPLICATION_AUDIO); enc.Bitrate = 128000; }
+            if (opus) { enc = OpusCodecFactory.CreateEncoder(48000, 2, OpusApplication.OPUS_APPLICATION_AUDIO); enc.Bitrate = 160000; }
             var frame = new byte[3840]; int fill = 0; var pcmS = new short[1920]; var pkt = new byte[1502];
 
             cap.DataAvailable += (_, e) =>
@@ -202,11 +204,12 @@ public class AudioReceiver
 
                 var cfg = SettingsStore.Current;
                 var (pre, wasapi, max) = SettingsStore.Profile(cfg.Latency);
-                if (opus) { pre = Math.Max(pre, 150); max = Math.Max(max, 600); }      // Bluetooth entrega a ráfagas: más colchón
+                if (opus) { pre = Math.Max(pre, 300); max = Math.Max(max, 1200); }      // Bluetooth entrega a ráfagas: más colchón, para que un tirón no corte el sonido
                 const int bytesPerMs = 192;                           // 48000 Hz x 2 canales x 16 bits
                 var fmt = new WaveFormat(48000, 16, 2);
                 var buf = new BufferedWaveProvider(fmt) { BufferDuration = TimeSpan.FromMilliseconds(max * 3), DiscardOnBufferOverflow = true, ReadFully = false };
-                var g = new GainLimiterProvider(new JitterBufferProvider(buf, pre * bytesPerMs).ToSampleProvider()) { Gain = (float)cfg.Gain };
+                var jitter = new JitterBufferProvider(buf, pre * bytesPerMs);
+                var g = new GainLimiterProvider(jitter.ToSampleProvider()) { Gain = (float)cfg.Gain };
                 src.Gain = g;
                 using var output = new WasapiOut(AudioClientShareMode.Shared, wasapi);
                 output.Init(new SampleToWaveProvider16(g)); output.Play();
@@ -215,6 +218,8 @@ public class AudioReceiver
                 var tmp = new byte[16384]; int have = 0;
                 var dec = opus ? OpusCodecFactory.CreateDecoder(48000, 2) : null;
                 var hdr = new byte[2]; var pk = new byte[1502]; var pcmS = new short[1920];
+                // Diagnóstico del audio por Bluetooth (una línea cada 10 s en desktop.log): paquetes recibidos, hueco máximo entre ellos, cortes del colchón y retraso.
+                long statT = Stopwatch.GetTimestamp(), lastPkt = statT; int statN = 0, statGap = 0, lastUnder = 0;
                 while (!ct.IsCancellationRequested)
                 {
                     if (dec is not null)
@@ -223,6 +228,13 @@ public class AudioReceiver
                         int len = hdr[0] | hdr[1] << 8;
                         if (len is 0 or > 1500) throw new IOException("paquete no válido");
                         await DesktopServer.ReadExact(ns, pk, len, ct);
+                        long nowT = Stopwatch.GetTimestamp();
+                        statGap = Math.Max(statGap, (int)((nowT - lastPkt) * 1000 / Stopwatch.Frequency)); lastPkt = nowT; statN++;
+                        if (nowT - statT > 10 * Stopwatch.Frequency)
+                        {
+                            Diag.Log($"audio bluetooth de {src.Host}: {statN / 10.0:0.0} paquetes/s (ideal 50), hueco máximo {statGap} ms, cortes {jitter.Underruns - lastUnder}, colchón {buf.BufferedDuration.TotalMilliseconds:0} ms");
+                            statT = nowT; statN = 0; statGap = 0; lastUnder = jitter.Underruns;
+                        }
                         int got = dec.Decode(pk.AsSpan(0, len), pcmS, 960, false);
                         Buffer.BlockCopy(pcmS, 0, tmp, 0, got * 4);
                         buf.AddSamples(tmp, 0, got * 4);

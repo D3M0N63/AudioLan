@@ -121,6 +121,7 @@ public class AudioSender : BackgroundService
             var hello = await ReadLine(ns, hs.Token);
             if (hello is not ("AUDIOLAN-STREAM1" or "AUDIOLAN-STREAM2" or "AUDIOLAN-STREAM3")) return;
             bool opus = hello == "AUDIOLAN-STREAM3";
+            if (opus) c.SendBufferSize = 8192;        // por Bluetooth, un búfer grande guardaría segundos de audio y el retraso crecería
             var given = await ReadLine(ns, hs.Token) ?? "";
             var wantMute = hello != "AUDIOLAN-STREAM1" && await ReadLine(ns, hs.Token) == "1";
             if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(given), Encoding.UTF8.GetBytes(token))) return;
@@ -140,7 +141,7 @@ public class AudioSender : BackgroundService
                     if (!opus) { int n; while ((n = await src.ReadAsync(buf, ct)) > 0) await ns.WriteAsync(buf.AsMemory(0, n), ct); }
                     else
                     {
-                        var enc = OpusCodecFactory.CreateEncoder(48000, 2, OpusApplication.OPUS_APPLICATION_AUDIO); enc.Bitrate = 128000;
+                        var enc = OpusCodecFactory.CreateEncoder(48000, 2, OpusApplication.OPUS_APPLICATION_AUDIO); enc.Bitrate = 160000;
                         var pcm = new short[1920]; var pkt = new byte[1502];
                         while (true)
                         {
@@ -216,7 +217,7 @@ public class AudioReceiver
                 if (line.ToString().TrimEnd('\r') != "AUDIOLAN-OK") throw new IOException("rechazado");
 
                 var (pre, _, max) = SettingsStore.Profile(SettingsStore.Current.Latency);
-                if (opus) { pre = Math.Max(pre, 150); max = Math.Max(max, 600); }      // Bluetooth entrega a ráfagas: más colchón
+                if (opus) { pre = Math.Max(pre, 300); max = Math.Max(max, 1200); }      // Bluetooth entrega a ráfagas: más colchón, para que un tirón no corte el sonido
                 play = Process.Start(new ProcessStartInfo("pacat") { RedirectStandardInput = true, UseShellExecute = false, CreateNoWindow = true,
                     ArgumentList = { "--playback", "--format=s16le", "--rate=48000", "--channels=2", $"--latency-msec={pre}", "--client-name=AudioLan", $"--stream-name=Audio de {src.Host}" } });
                 if (play is null) throw new IOException("pacat no disponible");

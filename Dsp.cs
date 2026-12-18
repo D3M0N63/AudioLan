@@ -110,6 +110,7 @@ public class GainLimiterProvider : ISampleProvider
 public class JitterBufferProvider : IWaveProvider
 {
     readonly BufferedWaveProvider buf; readonly int preBytes; bool playing;
+    public int Underruns;                                   // veces que se vació el colchón y hubo que volver a llenarlo (cada una es un corte)
     public WaveFormat WaveFormat => buf.WaveFormat;
     public JitterBufferProvider(BufferedWaveProvider buf, int preBytes) { this.buf = buf; this.preBytes = preBytes; }
     public int Read(byte[] b, int off, int count)
@@ -120,7 +121,7 @@ public class JitterBufferProvider : IWaveProvider
             else { Array.Clear(b, off, count); return count; }
         }
         int n = buf.Read(b, off, count);
-        if (n < count) { Array.Clear(b, off + n, count - n); playing = false; }
+        if (n < count) { Array.Clear(b, off + n, count - n); playing = false; Underruns++; }
         return count;
     }
 }
