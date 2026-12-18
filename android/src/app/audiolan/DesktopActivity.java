@@ -48,10 +48,10 @@ public class DesktopActivity extends Activity {
         FrameLayout.LayoutParams np = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL); np.setMargins(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 80)); root.addView(notice, np);
 
         bar = Ui.row(this); bar.setBackground(Ui.round(Ui.CARD, Ui.EDGE, 14, this)); bar.setPadding(Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6)); bar.setVisibility(View.GONE);
-        monBtn = Ui.button(this, "Monitor ▾", false); monBtn.setVisibility(View.GONE); kbBtn = Ui.button(this, "Teclado", false); Button close = Ui.button(this, "Cerrar", false);
-        for (Button x : new Button[]{monBtn, kbBtn, close}) bar.addView(x, Ui.lp(this, -2, -2, 3, 0, 3, 0));
+        monBtn = Ui.button(this, "Monitor ▾", false); monBtn.setVisibility(View.GONE); kbBtn = Ui.button(this, "Teclado", false);
+        for (Button x : new Button[]{monBtn, kbBtn}) bar.addView(x, Ui.lp(this, -2, -2, 3, 0, 3, 0));
         FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL); bp.topMargin = Ui.dp(this, 10); root.addView(bar, bp);
-        monBtn.setOnClickListener(v -> monitorMenu()); kbBtn.setOnClickListener(v -> toggleKeyboard()); close.setOnClickListener(v -> finish());
+        monBtn.setOnClickListener(v -> monitorMenu()); kbBtn.setOnClickListener(v -> toggleKeyboard());
 
         keys = Ui.row(this); keys.setBackground(Ui.round(Ui.CARD, Ui.EDGE, 12, this)); keys.setPadding(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4)); keys.setVisibility(View.GONE);
         HorizontalScrollView hs = new HorizontalScrollView(this); hs.setHorizontalScrollBarEnabled(false); hs.addView(keys);

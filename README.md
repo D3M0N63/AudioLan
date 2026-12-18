@@ -73,7 +73,7 @@ Hay una versión nativa para Linux (Debian 12 o más nuevo, Ubuntu y derivados, 
 </p>
 
 ```bash
-sudo apt install ./audiolan_1.20.0_amd64.deb      # instala también pulseaudio-utils, playerctl, xclip y xrandr
+sudo apt install ./audiolan_1.20.1_amd64.deb      # instala también pulseaudio-utils, playerctl, xclip y xrandr
 audiolan                                         # o búscalo en el menú de aplicaciones
 ```
 
@@ -97,7 +97,7 @@ Compilar el paquete (desde Windows o Linux, con el SDK de .NET 8):
 ```bash
 cd linux
 dotnet publish -c Release -r linux-x64 --self-contained -p:DebugType=none -o publish
-python3 build-deb.py publish audiolan_1.20.0_amd64.deb
+python3 build-deb.py publish audiolan_1.20.1_amd64.deb
 audiolan --selftest      # comprueba los lectores de pactl y playerctl
 ```
 
@@ -117,6 +117,7 @@ Al conectar, la PC controlada muestra una petición que hay que aceptar (se rech
 | Atajo en el visor | Acción |
 |---|---|
 | `Ctrl+Alt+F` | Pantalla completa (en el visor de escritorio remoto; en Android, toca con tres dedos) |
+| `Ctrl+Alt+Q` | Cerrar el visor de escritorio remoto (en Android, el botón Atrás) |
 | `Ctrl+Alt+1…9` | Elegir monitor |
 
 ### Atajos globales por defecto

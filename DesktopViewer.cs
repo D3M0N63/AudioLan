@@ -23,7 +23,7 @@ public class DesktopViewer : Form
     volatile string notice = "";
     bool full; FormBorderStyle prevBorder; FormWindowState prevState; Rectangle prevBounds;
     readonly RoundPanel bar = new() { Width = 360, Height = 52, Visible = false };
-    readonly TextButton closeBtn, monBtn;
+    readonly TextButton monBtn;
     List<Rectangle> monRects = new(); int monPrimary; int monCur;
     ToolStripDropDown? monDrop; MonitorMap? monMap;
     readonly System.Windows.Forms.Timer barTimer = new() { Interval = 300 };
@@ -38,12 +38,10 @@ public class DesktopViewer : Form
         Icon = AppIcon.Window; Text = $"Escritorio · {host}"; BackColor = Color.Black; ForeColor = Theme.Text; Font = Theme.F(11);
         ClientSize = new Size(1024, 600); MinimumSize = new Size(480, 320); StartPosition = FormStartPosition.CenterScreen;
         DoubleBuffered = true; KeyPreview = true;
-        Text += "  ·  Ctrl+Alt+F: pantalla completa  ·  Ctrl+Alt+1…9: monitor";
+        Text += "  ·  Ctrl+Alt+F: pantalla completa  ·  Ctrl+Alt+Q: cerrar  ·  Ctrl+Alt+1…9: monitor";
         monBtn = new TextButton("Monitor", 170) { Left = 10, Top = 8, Height = 36, Visible = false };
-        closeBtn = new TextButton("Cerrar", 120) { Left = 226, Top = 8, Height = 36 };
         monBtn.Click += (_, _) => OpenMonitorPicker();
-        closeBtn.Click += (_, _) => Close();
-        bar.Controls.AddRange(new Control[] { monBtn, closeBtn });
+        bar.Controls.AddRange(new Control[] { monBtn });
         Controls.Add(bar);
         barTimer.Tick += (_, _) =>
         {
@@ -213,14 +211,15 @@ public class DesktopViewer : Form
     void LayoutBar()
     {
         int x = 10;
-        if (monBtn.Visible) { monBtn.Left = x; x += monBtn.Width + 8; }
-        closeBtn.Left = x; bar.Width = x + closeBtn.Width + 10;
+        if (monBtn.Visible) { monBtn.Left = x; x += monBtn.Width; }
+        bar.Width = x + 10;
         bar.Left = (ClientSize.Width - bar.Width) / 2;
     }
 
     // ----- pantalla completa -----
     void ShowBar()
     {
+        if (!monBtn.Visible) return;            // la barra solo sirve para elegir monitor
         LayoutBar(); bar.Top = 10;
         bar.Visible = true; bar.BringToFront(); barShownAt = Environment.TickCount64;
     }
@@ -332,6 +331,7 @@ public class DesktopViewer : Form
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
         if (keyData == (Keys.Control | Keys.Alt | Keys.F)) { ToggleFull(); return true; }
+        if (keyData == (Keys.Control | Keys.Alt | Keys.Q)) { Close(); return true; }
         if ((keyData & (Keys.Control | Keys.Alt)) == (Keys.Control | Keys.Alt) && (keyData & Keys.KeyCode) is >= Keys.D1 and <= Keys.D9 && MonCount > 1)
         { PickMonitor((int)(keyData & Keys.KeyCode) - (int)Keys.D1); return true; }        // atajo local: elegir monitor    // atajo local: no se envía a la otra PC
         if (!live) return base.ProcessCmdKey(ref msg, keyData);

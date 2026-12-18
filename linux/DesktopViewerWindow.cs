@@ -35,15 +35,14 @@ public class DesktopViewerWindow : Window
     public DesktopViewerWindow(string host, string url, string token)
     {
         this.host = host;
-        Title = $"Escritorio · {host}  ·  Ctrl+Alt+F: pantalla completa  ·  Ctrl+Alt+1…9: monitor"; Icon = new WindowIcon(T.Logo);
+        Title = $"Escritorio · {host}  ·  Ctrl+Alt+F: pantalla completa  ·  Ctrl+Alt+Q: cerrar  ·  Ctrl+Alt+1…9: monitor"; Icon = new WindowIcon(T.Logo);
         Width = 1100; Height = 680; MinWidth = 480; MinHeight = 320; Background = Brushes.Black; WindowStartupLocation = WindowStartupLocation.CenterScreen;
 
         monBtn = T.Btn("Monitor ▾", false, 36); monBtn.IsVisible = false; monBtn.Margin = new Thickness(0, 0, 8, 0);
-        var close = T.Btn("Cerrar", false, 36);
-        monBtn.Click += (_, _) => OpenMonitorMenu(); close.Click += (_, _) => Close();
+        monBtn.Click += (_, _) => OpenMonitorMenu();
         bar = new Border { Background = T.Card, BorderBrush = T.Edge, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(8), IsVisible = false,
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 10, 0, 0),
-            Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { monBtn, close } } };
+            Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { monBtn } } };
         noticeText.TextWrapping = TextWrapping.Wrap; noticeText.TextTrimming = TextTrimming.None;
         noticeBox = new Border { Background = T.Card, BorderBrush = T.Accent, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(12), Padding = new Thickness(18, 12), IsVisible = false,
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(24, 0, 24, 24), MaxWidth = 720, Child = noticeText };
@@ -221,6 +220,7 @@ public class DesktopViewerWindow : Window
         if ((e.KeyModifiers & ctrlAlt) == ctrlAlt)
         {
             if (e.Key == Key.F) { ToggleFull(); e.Handled = true; return; }
+            if (e.Key == Key.Q) { Close(); e.Handled = true; return; }
             if (e.Key >= Key.D1 && e.Key <= Key.D9 && mons.Count > 1) { PickMonitor(e.Key - Key.D1); e.Handled = true; return; }
         }
         if (!live) return;
@@ -294,7 +294,7 @@ public class DesktopViewerWindow : Window
         monBtn.Content = idx >= mons.Count ? "Todos los monitores ▾" : $"Monitor {idx + 1} ▾"; ShowBar();
     }
 
-    void ShowBar() { bar.IsVisible = true; barShownAt = Environment.TickCount64; }
+    void ShowBar() { if (!monBtn.IsVisible) return; bar.IsVisible = true; barShownAt = Environment.TickCount64; }
 
     void ToggleFull()
     {
