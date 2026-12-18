@@ -207,20 +207,6 @@ dotnet publish -c Release -r win-x64 --self-contained `
 
 El resultado es un único `dist\AudioLan.exe`.
 
-### Publicar una versión
-
-```powershell
-# 1. Sube <Version> en AudioLan.csproj y compila
-# 2. Genera la suma y crea la release (la etiqueta debe coincidir con la versión)
-(Get-FileHash dist\AudioLan.exe -Algorithm SHA256).Hash.ToLower() + "  AudioLan.exe" | Set-Content dist\AudioLan.exe.sha256
-gh release create v1.15.2 dist\AudioLan.exe dist\AudioLan.exe.sha256 --title "AudioLan 1.15.2" --notes "Cambios..."
-
-# 3. Opcional: compilar el paquete de Debian (ver su sección) y adjuntarlo
-gh release upload v1.15.2 linux/audiolan_1.16.0_amd64.deb
-```
-
-Las PCs Windows solo miran `AudioLan.exe` y su `.sha256`; el `.deb` no afecta a sus actualizaciones.
-
 ### Estructura
 
 | Archivo | Contenido |
@@ -233,7 +219,7 @@ Las PCs Windows solo miran `AudioLan.exe` y su `.sha256`; el `.deb` no afecta a 
 | `Hotkeys.cs`, `HotkeyCombo.cs` | Atajos globales |
 | `Installer.cs`, `Update.cs` | Instalación y actualizaciones |
 | `Peers.cs`, `Settings.cs`, `ApiClient.cs` | Equipos vinculados, ajustes y cliente local (compartidos con Linux) |
-| `linux/` | Versión para Debian: agente, audio con PulseAudio/PipeWire, interfaz Avalonia y `build-deb.py` |
+| `linux/` | Versión para Debian: agente, audio con PulseAudio/PipeWire, escritorio remoto y atajos con X11, interfaz Avalonia y `build-deb.py` |
 
 ## Licencia
 
