@@ -125,7 +125,7 @@ class PcCard : Border
         deskBtn.Click += (_, _) =>
         {
             var p = host is null ? null : UiBridge.Peers?.Get(host);
-            if (p is not null) new DesktopViewerWindow(p.Host, p.Url, p.Token).Show();
+            if (p is not null) new DesktopViewerWindow(p.Host, p.Url, p.Token, p.Bt).Show();
         };
         appsBtn = T.Btn("Volumen por aplicación  ▾", false, 34); appsBtn.IsVisible = false; T.Ghost(appsBtn); appsBtn.FontWeight = FontWeight.Medium;
         extras = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), Margin = new Thickness(0, 6, 0, 0) };
@@ -222,11 +222,11 @@ class PcCard : Border
 public class MainWindow : Window
 {
     readonly ApiClient api;
-    readonly StackPanel pairedPanel = new(), foundPanel = new();
-    readonly TextBlock summary, foundEmpty, manualMsg;
+    readonly StackPanel pairedPanel = new(), foundPanel = new(), btPanel = new();
+    readonly TextBlock summary, foundEmpty, btEmpty, manualMsg;
     readonly TextBox manualUrl, manualToken;
     readonly Dictionary<string, PcCard> cards = new();
-    readonly Dictionary<string, Control> foundCards = new();
+    readonly Dictionary<string, Control> foundCards = new(), btCards = new();
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(2) };
     bool busy;
     readonly ScrollViewer scroll;
@@ -258,6 +258,8 @@ public class MainWindow : Window
         // Equipos detectados y vinculación manual
         foundEmpty = T.Label("No se detectó ningún otro equipo. Abre AudioLan en la otra PC y permite el firewall (en Debian: puertos 5055, 5058 TCP y 5056 UDP).", 12.5, FontWeight.Normal, T.Muted);
         foundEmpty.TextWrapping = TextWrapping.Wrap; foundEmpty.TextTrimming = TextTrimming.None;
+        btEmpty = T.Label("No se encontró ningún equipo por Bluetooth. Solo salen los emparejados con esta PC (ajustes de Bluetooth del escritorio o bluetoothctl): empareja cada uno y abre AudioLan 1.23 o posterior en él. La búsqueda se repite cada 20 s.", 12.5, FontWeight.Normal, T.Muted);
+        btEmpty.TextWrapping = TextWrapping.Wrap; btEmpty.TextTrimming = TextTrimming.None;
         manualUrl = T.Input("IP o nombre del equipo, por ejemplo 192.168.1.20"); manualToken = T.Input("Token de ese equipo");
         var pairBtn = T.Btn("Vincular", true, 40); pairBtn.Width = 108;
         manualMsg = T.Label("", 12, FontWeight.Normal, T.Bad); manualMsg.TextWrapping = TextWrapping.Wrap;
@@ -267,8 +269,8 @@ public class MainWindow : Window
         manualRow.Children.Add(manualToken); manualRow.Children.Add(pairBtn);
         var manual = T.CardBox(new StackPanel { Children = { manualUrl, manualRow, manualMsg } });
 
-        Section("Equipos detectados en la red", out var s1); Section("Vincular por dirección", out var s2);
-        var body = new StackPanel { MaxWidth = 660, Margin = new Thickness(22, 20, 22, 24), Children = { head, pairedPanel, s1, foundEmpty, foundPanel, s2, manual } };
+        Section("Conexión por red (LAN) · equipos detectados", out var s1); Section("Conexión por Bluetooth · equipos detectados", out var sBt); Section("Conexión por red (LAN) · vincular por dirección", out var s2);
+        var body = new StackPanel { MaxWidth = 660, Margin = new Thickness(22, 20, 22, 24), Children = { head, pairedPanel, s1, foundEmpty, foundPanel, sBt, btEmpty, btPanel, s2, manual } };
         scroll = new ScrollViewer { VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden, Content = new Border { Child = body } };
         Content = scroll;
 
@@ -358,7 +360,8 @@ public class MainWindow : Window
             }
             await Task.WhenAll(tasks);
             foreach (var k in cards.Keys.Where(k => !live.Contains(k)).ToList()) { pairedPanel.Children.Remove(cards[k]); cards.Remove(k); }
-            RenderFound(d.Found);
+            RenderFound(d.Found, foundPanel, foundCards, foundEmpty);
+            RenderFound(d.BtFound ?? new List<Found>(), btPanel, btCards, btEmpty);
             int total = 1 + d.Paired.Count, up = 1 + d.Paired.Count(p => p.Online);
             summary.Text = total == 1 ? "Solo esta PC" : up == total ? $"{total} equipos en línea" : $"{up} de {total} equipos en línea";
             var srv = d.Paired.Where(p => p.State?.AudioServer == true).Select(p => p.Host).Concat(d.Local.AudioServer ? new[] { d.Local.Host } : Array.Empty<string>()).FirstOrDefault();
@@ -391,21 +394,21 @@ public class MainWindow : Window
         return c;
     }
 
-    void RenderFound(List<Found> list)
+    void RenderFound(List<Found> list, StackPanel panel, Dictionary<string, Control> shown, TextBlock empty)
     {
         var names = list.Select(f => f.Host).ToHashSet();
-        foreach (var k in foundCards.Keys.Where(k => !names.Contains(k)).ToList()) { foundPanel.Children.Remove(foundCards[k]); foundCards.Remove(k); }
-        foundEmpty.IsVisible = list.Count == 0;
-        foreach (var f in list.Where(f => !foundCards.ContainsKey(f.Host)))
+        foreach (var k in shown.Keys.Where(k => !names.Contains(k)).ToList()) { panel.Children.Remove(shown[k]); shown.Remove(k); }
+        empty.IsVisible = list.Count == 0;
+        foreach (var f in list.Where(f => !shown.ContainsKey(f.Host)))
         {
             var tok = T.Input("Token de ese equipo"); var b = T.Btn("Vincular", true, 40); b.Width = 108;
             var m = T.Label("", 12, FontWeight.Normal, T.Bad); m.TextWrapping = TextWrapping.Wrap;
             b.Click += async (_, _) => await TryAdd(f.Url, tok.Text ?? "", m);
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 10, 0, 0) };
             tok.Margin = new Thickness(0, 0, 8, 0); Grid.SetColumn(tok, 0); Grid.SetColumn(b, 1); row.Children.Add(tok); row.Children.Add(b);
-            var card = T.CardBox(new StackPanel { Children = { T.Label(f.Host, 15, FontWeight.Bold), T.Label(f.Url.Replace("http://", ""), 12, FontWeight.Normal, T.Muted), row, m } });
+            var card = T.CardBox(new StackPanel { Children = { T.Label(f.Host, 15, FontWeight.Bold), T.Label(f.Url.StartsWith("bt:") ? "Emparejado por Bluetooth" : f.Url.Replace("http://", ""), 12, FontWeight.Normal, T.Muted), row, m } });
             card.Margin = new Thickness(0, 0, 0, 14); card.CornerRadius = new CornerRadius(16);
-            foundCards[f.Host] = card; foundPanel.Children.Add(card);
+            shown[f.Host] = card; panel.Children.Add(card);
         }
     }
 }

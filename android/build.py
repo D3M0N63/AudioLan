@@ -5,7 +5,7 @@ import glob, os, shutil, subprocess, sys, zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 SDK = os.environ.get("ANDROID_HOME") or os.path.expandvars(r"%LOCALAPPDATA%\Android\Sdk")
 JBR = os.environ.get("JAVA_HOME") or r"C:\Program Files\Android\Android Studio\jbr"
-VERSION, CODE = "1.22.0", 1022000
+VERSION, CODE = "1.23.0", 1023000
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "build", "AudioLan.apk")
 KEYSTORE = os.environ.get("AUDIOLAN_KEYSTORE") or os.path.join(os.path.expanduser("~"), ".audiolan-android.keystore")
 KEYPASS = os.environ.get("AUDIOLAN_KEYPASS", "audiolan-local")

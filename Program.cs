@@ -27,7 +27,8 @@ AudioSender.RestoreIfNeeded(dataDir);
 var sender = new AudioSender(token, dataDir);
 var receiver = new AudioReceiver();
 var http = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
-var httpBt = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };     // el primer enlace Bluetooth tarda más que uno de red
+var httpBt = new HttpClient(new SocketsHttpHandler { MaxConnectionsPerServer = 2 }) { Timeout = TimeSpan.FromSeconds(10) };     // el primer enlace Bluetooth tarda más que uno de red
+var volGate = new object(); var volBusy = new HashSet<string>(); var volPending = new Dictionary<string, string>();
 HttpClient For(Peer p) => p.Bt is null ? http : httpBt;
 // Puertos locales del túnel Bluetooth de las PCs ya vinculadas por Bluetooth.
 foreach (var bp in store.All().Where(x => x.Bt is not null))
@@ -291,17 +292,34 @@ api.MapPost("/remote/{host}/{**path}", async (HttpContext ctx, string host, stri
     var p = store.Get(host);
     if (p is null) return Results.NotFound();
     var body = await new StreamReader(ctx.Request.Body).ReadToEndAsync();
-    using var req = new HttpRequestMessage(HttpMethod.Post, $"{p.Url}/api/{path}")
+    async Task<int> Send(string b)
     {
-        Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json")
-    };
-    req.Headers.Add("X-Token", p.Token);
-    try
-    {
-        using var r = await For(p).SendAsync(req);
-        return Results.StatusCode((int)r.StatusCode);
+        using var req = new HttpRequestMessage(HttpMethod.Post, $"{p.Url}/api/{path}") { Content = new StringContent(b, System.Text.Encoding.UTF8, "application/json") };
+        req.Headers.Add("X-Token", p.Token);
+        try { using var r = await For(p).SendAsync(req); return (int)r.StatusCode; }
+        catch { return 502; }
     }
-    catch { return Results.StatusCode(502); }
+    // El volumen se manda mientras se arrastra el control (una orden cada 70 ms). Por Bluetooth cada enlace tarda y se acumularían:
+    // se envía una orden a la vez y, mientras tanto, solo se guarda la última.
+    if (p.Bt is not null && path == "volume")
+    {
+        var key = p.Host.ToLowerInvariant();
+        lock (volGate) { if (volBusy.Contains(key)) { volPending[key] = body; return Results.Ok(); } volBusy.Add(key); }
+        int code = 200;
+        try
+        {
+            code = await Send(body);
+            while (true)
+            {
+                string? next;
+                lock (volGate) { if (!volPending.Remove(key, out next)) { volBusy.Remove(key); break; } }
+                code = await Send(next);
+            }
+        }
+        catch { lock (volGate) { volBusy.Remove(key); volPending.Remove(key); } }
+        return Results.StatusCode(code);
+    }
+    return Results.StatusCode(await Send(body));
 });
 
 await app.StartAsync();

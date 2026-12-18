@@ -42,7 +42,7 @@ Es una aplicación nativa (C# / .NET 8): un único `.exe` en Windows y un paquet
 | **Atajos globales** | Volumen, silencio, reproducción, cambio de equipo y escucha, todos configurables. |
 | **Nombres propios y música** | Haz clic (o toca en Android) en el nombre de una PC para ponerle un alias: la PC lo guarda y todas las demás PCs y celulares vinculados la ven con ese nombre (el nombre real no cambia). Cada tarjeta muestra qué suena: título, artista, álbum, app y tiempo. |
 | **Vincular celulares con QR** | Windows y Debian muestran un código QR; la app de Android lo escanea y vincula sin escribir dirección ni token. |
-| **Bluetooth (solo Windows, experimental)** | Vincula y usa otra PC sin red compartida: control, audio (comprimido con Opus, 150–300 ms de retraso) y escritorio (10 fotogramas por segundo, JPEG más comprimido). También funciona con el celular Android: la PC reproduce lo que suena en él (control y audio; el escritorio del celular todavía no). Empareja antes los equipos en Configuración de Windows (cada pareja de equipos que quiera verse entre sí); si tienen AudioLan abierto, aparecen en su propia sección «Conexión por Bluetooth · equipos detectados», separada de la de red (LAN). |
+| **Bluetooth (Windows, Debian y Android; experimental)** | Vincula y usa otra PC sin red compartida: control, audio (comprimido con Opus, 150–300 ms de retraso) y escritorio (10 fotogramas por segundo, JPEG más comprimido). También funciona con el celular Android: la PC reproduce lo que suena en él (control y audio; el escritorio del celular todavía no). Empareja antes los equipos en los ajustes de Bluetooth del sistema (cada pareja de equipos que quiera verse entre sí; en Debian hace falta `bluez`, que el paquete instala); si tienen AudioLan abierto, aparecen en su propia sección «Conexión por Bluetooth · equipos detectados», separada de la de red (LAN). |
 | **Actualizaciones** | Desde GitHub Releases o desde otra de tus PCs, con verificación SHA-256. |
 | **Instalador** | Asistente por usuario, sin permisos de administrador, con desinstalación desde *Aplicaciones instaladas*. |
 
@@ -74,7 +74,7 @@ Hay una versión nativa para Linux (Debian 12 o más nuevo, Ubuntu y derivados, 
 </p>
 
 ```bash
-sudo apt install ./audiolan_1.22.0_amd64.deb      # instala también pulseaudio-utils, playerctl, xclip y xrandr
+sudo apt install ./audiolan_1.23.0_amd64.deb      # instala también pulseaudio-utils, playerctl, xclip y xrandr
 audiolan                                         # o búscalo en el menú de aplicaciones
 ```
 
@@ -98,7 +98,7 @@ Compilar el paquete (desde Windows o Linux, con el SDK de .NET 8):
 ```bash
 cd linux
 dotnet publish -c Release -r linux-x64 --self-contained -p:DebugType=none -o publish
-python3 build-deb.py publish audiolan_1.22.0_amd64.deb
+python3 build-deb.py publish audiolan_1.23.0_amd64.deb
 audiolan --selftest      # comprueba los lectores de pactl y playerctl
 ```
 

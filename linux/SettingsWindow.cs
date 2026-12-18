@@ -132,11 +132,30 @@ public class SettingsWindow : Window
             fwBox, fwCopy
         } });
 
+        var btLog = T.Btn("Copiar ruta del registro", false, 38);
+        var logPath = Path.Combine(Environment.GetEnvironmentVariable("XDG_CONFIG_HOME") is { Length: > 0 } cfg ? cfg : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config"), "audiolan", "desktop.log");
+        btLog.Click += async (_, _) => { await (GetTopLevel(this)?.Clipboard?.SetTextAsync(logPath) ?? Task.CompletedTask); btLog.Content = "Copiado ✓"; await Task.Delay(1500); btLog.Content = "Copiar ruta del registro"; };
+        var btCard = T.CardBox(new StackPanel { Spacing = 8, Children =
+        {
+            T.Label("Conectar dos equipos por Bluetooth", 14, FontWeight.Bold),
+            Note("Sin red compartida: control, audio y escritorio entre PCs con Debian o Windows, y celulares Android."),
+            Note("1. Activa el Bluetooth en los dos equipos y ponlos cerca."),
+            Note("2. Empareja los dos equipos (ajustes de Bluetooth del escritorio, o en una terminal: bluetoothctl → scan on → pair DIRECCIÓN → trust DIRECCIÓN). Confirma el código en los dos. AudioLan no empareja por sí solo."),
+            Note("3. Abre AudioLan 1.23 o posterior en los dos."),
+            Note("4. En la ventana principal, en «Conexión por Bluetooth · equipos detectados», espera hasta 20 segundos a que aparezca el otro."),
+            Note("5. En el otro equipo pulsa «Copiar mi token», pégalo en la tarjeta de este y pulsa Vincular."),
+            Note("6. Para que se vean entre sí, repite el paso 5 en el otro sentido."),
+            Note("Celular Android: empareja el celular, abre la app y pulsa «Compartir audio» (acepta el permiso de Bluetooth). Su token está en «Dirección y token de este celular»."),
+            Note("Por Bluetooth el audio llega comprimido, con 150 a 300 ms de retraso, y el escritorio va a unos 10 fotogramas por segundo. Si algo falla, mira las líneas que empiezan por «bluetooth:» en el registro:"),
+            T.Label(logPath, 11.5, FontWeight.Normal, T.Muted),
+            btLog
+        } });
+
         var close = T.Btn("Cerrar", false, 38); close.Click += (_, _) => Close();
         // Pestañas: cada grupo de ajustes en su panel, para que la ventana no sea una lista interminable.
         var panels = new (string Key, string Title, Control Body)[]
         {
-            ("audio", "Audio", audio), ("keys", "Atajos", hot), ("remote", "Remoto", remote),
+            ("audio", "Audio", audio), ("keys", "Atajos", hot), ("remote", "Remoto", remote), ("bt", "Bluetooth", btCard),
             ("general", "General", new StackPanel { Spacing = 12, Children = { sys, net, upd, me } })
         };
         var tabGrid = new UniformGrid { Columns = panels.Length };

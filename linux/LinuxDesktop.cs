@@ -127,7 +127,7 @@ public static unsafe class ScreenGrab
         finally { X.XDestroyImage(img); }
     }
 
-    public static void StreamLoop(Stream ns, CaptureTarget target, CancellationToken ct)
+    public static void StreamLoop(Stream ns, CaptureTarget target, CancellationToken ct, bool low = false)
     {
         const int T = 128;
         var dpy = X.XOpenDisplay(null);
@@ -164,14 +164,14 @@ public static unsafe class ScreenGrab
                         }
                 }
 
-                if (first || changed.Count > tilesX * tilesY * 0.45) { Send(ns, 1, EncodeJpeg(now, stride, 0, 0, w, h, 65)); first = false; }
+                if (first || changed.Count > tilesX * tilesY * 0.45) { Send(ns, 1, EncodeJpeg(now, stride, 0, 0, w, h, low ? 40 : 65)); first = false; }
                 else if (changed.Count > 0)
                 {
                     using var ms = new MemoryStream(); using var bw = new BinaryWriter(ms);
                     bw.Write((ushort)changed.Count);
                     foreach (var r in changed)
                     {
-                        var jpg = EncodeJpeg(now, stride, r.X, r.Y, r.W, r.H, 72);
+                        var jpg = EncodeJpeg(now, stride, r.X, r.Y, r.W, r.H, low ? 45 : 72);
                         bw.Write((ushort)r.X); bw.Write((ushort)r.Y); bw.Write(jpg.Length); bw.Write(jpg);
                     }
                     Send(ns, 2, ms.ToArray());
@@ -180,7 +180,8 @@ public static unsafe class ScreenGrab
 
                 if (changed.Count == 0) { Thread.Sleep(15); continue; }
                 int spent = (int)((Stopwatch.GetTimestamp() - t0) * 1000 / Stopwatch.Frequency);
-                if (spent < 33) Thread.Sleep(33 - spent);          // unos 30 fotogramas por segundo como máximo
+                int minMs = low ? 100 : 33;                        // unos 30 fotogramas por segundo como máximo (10 por Bluetooth)
+                if (spent < minMs) Thread.Sleep(minMs - spent);
             }
         }
         catch (Exception e) { Diag.Log("captura: " + e); }
@@ -251,14 +252,16 @@ public class DesktopServer : BackgroundService
         using var _c = c;
         c.NoDelay = true; c.SendTimeout = 5000;
         var ns = c.GetStream();
-        string viewer;
+        string viewer; bool low = false;
         try
         {
             using var hs = CancellationTokenSource.CreateLinkedTokenSource(ct); hs.CancelAfter(4000);
-            if (await AudioSender.ReadLine(ns, hs.Token) != "AUDIOLAN-DESK1") return;
+            var hello = await AudioSender.ReadLine(ns, hs.Token);
+            if (hello is not ("AUDIOLAN-DESK1" or "AUDIOLAN-DESK2")) return;
             var given = await AudioSender.ReadLine(ns, hs.Token) ?? "";
             if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(given), Encoding.UTF8.GetBytes(token))) return;
             viewer = Clean(await AudioSender.ReadLine(ns, hs.Token) ?? "");
+            if (hello == "AUDIOLAN-DESK2") low = await AudioSender.ReadLine(ns, hs.Token) == "1";
         }
         catch { return; }
 
@@ -281,7 +284,7 @@ public class DesktopServer : BackgroundService
             if (SettingsStore.Current.HideBanner != true) banner = UiBridge.ShowBanner?.Invoke(viewer, () => cts.Cancel());       // el aviso se puede ocultar en Ajustes
 
             var clip = new HostClipboard();
-            var stream = Task.Run(() => ScreenGrab.StreamLoop(ns, target, cts.Token));
+            var stream = Task.Run(() => ScreenGrab.StreamLoop(ns, target, cts.Token, low));
             var input = Task.Run(() => ReadInput(ns, inj, clip, target, cts.Token));
             var watch = Task.Run(() => clip.Watch(ns, cts.Token));
             await Task.WhenAny(stream, input);

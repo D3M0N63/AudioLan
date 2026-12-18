@@ -32,7 +32,7 @@ public class DesktopViewerWindow : Window
     readonly DispatcherTimer paintTimer = new() { Interval = TimeSpan.FromMilliseconds(33) };
     WindowState prevState;
 
-    public DesktopViewerWindow(string host, string url, string token)
+    public DesktopViewerWindow(string host, string url, string token, string? bt = null)
     {
         this.host = host;
         Title = $"Escritorio · {host}  ·  Ctrl+Alt+F: pantalla completa  ·  Ctrl+Alt+Q: cerrar  ·  Ctrl+Alt+1…9: monitor"; Icon = new WindowIcon(T.Logo);
@@ -61,21 +61,21 @@ public class DesktopViewerWindow : Window
         paintTimer.Tick += (_, _) => { PaintFrame(); if (bar.IsVisible && Environment.TickCount64 - barShownAt > 2500 && !bar.IsPointerOver) bar.IsVisible = false; };
         clipTimer.Tick += async (_, _) => await PollClipboard();
         paintTimer.Start();
-        Task.Run(() => Connect(new Uri(url).Host, token));
+        Task.Run(() => bt is null ? Connect(new Uri(url).Host, DesktopServer.Port, token, false) : Connect("127.0.0.1", BtTunnel.Ensure(bt, BtTunnel.DesktopUuid), token, true));
     }
 
     // ---- conexión ----
     void SetStatus(string s) => Dispatcher.UIThread.Post(() => { status.Text = s; status.IsVisible = s.Length > 0; });
 
-    async Task Connect(string ip, string token)
+    async Task Connect(string ip, int port, string token, bool viaBt)
     {
         TcpClient? c = null;
         try
         {
             c = new TcpClient { NoDelay = true };
-            using (var t = CancellationTokenSource.CreateLinkedTokenSource(cts.Token)) { t.CancelAfter(5000); await c.ConnectAsync(ip, DesktopServer.Port, t.Token); }
+            using (var t = CancellationTokenSource.CreateLinkedTokenSource(cts.Token)) { t.CancelAfter(5000); await c.ConnectAsync(ip, port, t.Token); }
             ns = c.GetStream();
-            await ns.WriteAsync(Encoding.UTF8.GetBytes($"AUDIOLAN-DESK1\n{token}\n{Environment.MachineName}\n"), cts.Token);
+            await ns.WriteAsync(Encoding.UTF8.GetBytes(viaBt ? $"AUDIOLAN-DESK2\n{token}\n{Environment.MachineName}\n1\n" : $"AUDIOLAN-DESK1\n{token}\n{Environment.MachineName}\n"), cts.Token);
             SetStatus($"Esperando a que acepten en {host}…");
             string reply;
             using (var t = CancellationTokenSource.CreateLinkedTokenSource(cts.Token)) { t.CancelAfter(45000); reply = await AudioSender.ReadLine(ns, t.Token) ?? ""; }
