@@ -32,7 +32,7 @@ Es una aplicación nativa (C# / .NET 8): un único `.exe` en Windows y un paquet
 
 | | |
 |---|---|
-| **Windows y Debian** | Aplicación nativa para ambos sistemas. En Debian aún no hay control de escritorio ni atajos globales (ver [comparativa](#instalación-en-debian-y-derivados)). |
+| **Windows y Debian** | Aplicación nativa para ambos sistemas. Las dos versiones tienen las mismas funciones (ver [comparativa](#instalación-en-debian-y-derivados)). |
 | **Panel de equipos** | Volumen, silencio, reproducir/pausar y siguiente/anterior de cualquier PC, más volumen por aplicación. |
 | **Audio compartido** | Una PC reproduce el audio de otra por su salida predeterminada. Opcionalmente la PC de origen se silencia mientras tanto. |
 | **Servidor de audio** | Eliges una PC y esta escucha automáticamente a todas las demás a la vez, sin elegirlas una por una. |
@@ -71,11 +71,11 @@ Hay una versión nativa para Linux (Debian 12 o más nuevo, Ubuntu y derivados, 
 </p>
 
 ```bash
-sudo apt install ./audiolan_1.15.2_amd64.deb      # instala también pulseaudio-utils y playerctl
+sudo apt install ./audiolan_1.16.0_amd64.deb      # instala también pulseaudio-utils, playerctl, xclip y xrandr
 audiolan                                         # o búscalo en el menú de aplicaciones
 ```
 
-Usa PulseAudio o PipeWire (con `pipewire-pulse`) para el sonido y `playerctl` para la música (Spotify, VLC, navegadores...). Abre los puertos si usas cortafuegos: `sudo ufw allow 5055/tcp && sudo ufw allow 5058/tcp && sudo ufw allow 5056/udp`.
+Usa PulseAudio o PipeWire (con `pipewire-pulse`) para el sonido y `playerctl` para la música (Spotify, VLC, navegadores...). Abre los puertos si usas cortafuegos: `sudo ufw allow 5055/tcp && sudo ufw allow 5058/tcp && sudo ufw allow 5059/tcp && sudo ufw allow 5056/udp`.
 
 | | Windows | Debian |
 |---|---|---|
@@ -83,9 +83,10 @@ Usa PulseAudio o PipeWire (con `pipewire-pulse`) para el sonido y `playerctl` pa
 | Volumen por aplicación | Sí | Sí |
 | Escuchar el audio de otra PC y servidor de audio | Sí | Sí |
 | Ventana con bandeja e inicio con la sesión | Sí | Sí |
-| Controlar el escritorio de otra PC | Sí | No (de momento) |
-| Atajos globales de teclado | Sí | No |
-| Actualizar desde la propia app | Sí | No: instala el `.deb` nuevo |
+| Controlar el escritorio de otra PC (y dejar que controlen la tuya) | Sí | Sí, solo en sesión Xorg (X11) |
+| Atajos globales de teclado | Sí | Sí, solo en sesión Xorg (X11) |
+| Actualizar desde la propia app | Sí | Sí (pide tu contraseña con polkit) |
+| Control de ventanas de administrador | Sí | No aplica |
 
 Sin ventana (servidor o mini-PC): `audiolan --no-gui`. En GNOME la bandeja necesita la extensión *AppIndicator*; sin ella, abre AudioLan desde el menú de aplicaciones.
 
@@ -94,7 +95,7 @@ Compilar el paquete (desde Windows o Linux, con el SDK de .NET 8):
 ```bash
 cd linux
 dotnet publish -c Release -r linux-x64 --self-contained -p:DebugType=none -o publish
-python3 build-deb.py publish audiolan_1.15.2_amd64.deb
+python3 build-deb.py publish audiolan_1.16.0_amd64.deb
 audiolan --selftest      # comprueba los lectores de pactl y playerctl
 ```
 
@@ -189,7 +190,7 @@ AudioLan está pensado para **redes locales de confianza**.
 
 ## Limitaciones
 
-- Solo red local. La versión de Debian aún no controla el escritorio ni tiene atajos globales, y no se ha probado en todas las distribuciones.
+- Solo red local. En Debian, el control de escritorio y los atajos globales necesitan Xorg: en una sesión Wayland no están disponibles (elige «Xorg» en la pantalla de inicio de sesión). Esa versión está probada solo en parte y no en todas las distribuciones.
 - El control de escritorio no muestra la pantalla de bloqueo ni la de inicio de sesión.
 - El portapapeles compartido es solo texto (hasta 1 MB).
 - El ejecutable no está firmado.
@@ -215,7 +216,7 @@ El resultado es un único `dist\AudioLan.exe`.
 gh release create v1.15.2 dist\AudioLan.exe dist\AudioLan.exe.sha256 --title "AudioLan 1.15.2" --notes "Cambios..."
 
 # 3. Opcional: compilar el paquete de Debian (ver su sección) y adjuntarlo
-gh release upload v1.15.2 linux/audiolan_1.15.2_amd64.deb
+gh release upload v1.15.2 linux/audiolan_1.16.0_amd64.deb
 ```
 
 Las PCs Windows solo miran `AudioLan.exe` y su `.sha256`; el `.deb` no afecta a sus actualizaciones.

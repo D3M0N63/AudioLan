@@ -13,6 +13,11 @@ namespace AudioLan;
 public static class UiBridge
 {
     public static int Port; public static string Token = ""; public static bool StartMinimized;
+    public static Func<string, Task<bool>>? AskConsent;                 // pide permiso en esta PC antes de ceder el escritorio
+    public static Func<string, Action, IDisposable?>? ShowBanner;       // aviso permanente mientras alguien controla esta PC
+    public static Action<string, string, int?>? Osd;                    // aviso breve en pantalla (atajos)
+    public static PeerStore? Peers;
+    public static Action Quit = () => Environment.Exit(0);
     public static event Action? ShowRequested;
     public static void RequestShow() => ShowRequested?.Invoke();
 }

@@ -38,6 +38,14 @@ public class App : Application
             icon.Clicked += (_, _) => main.ShowFront();
             TrayIcon.SetIcons(this, new TrayIcons { icon });
 
+            // Permiso, aviso de control remoto y mensajes de los atajos: siempre desde el hilo de la interfaz.
+            UiBridge.AskConsent = async viewer => await Dispatcher.UIThread.InvokeAsync(() => new ConsentWindow(viewer).Ask());
+            UiBridge.ShowBanner = (viewer, stop) => Dispatcher.UIThread.Invoke(() => { var b = new BannerWindow(viewer, stop); b.Show(); return (IDisposable?)b; });
+            OsdWindow? osd = null;
+            UiBridge.Osd = (h, l, bar) => Dispatcher.UIThread.Post(() => { osd ??= new OsdWindow(); osd.Display(h, l, bar); });
+            UiBridge.Quit = () => Dispatcher.UIThread.Post(() => { main.Quitting = true; life.Shutdown(); });
+            if (HotkeyService.Supported) new HotkeyService(api).Start();
+
             if (!UiBridge.StartMinimized) main.Show();
         }
         base.OnFrameworkInitializationCompleted();

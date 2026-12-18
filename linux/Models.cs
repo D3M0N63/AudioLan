@@ -13,4 +13,5 @@ record ListenReq(string Host);
 record AppVolumeReq(string Id, int Value);
 record AppMuteReq(string Id, bool Muted);
 record StopReq(string? Host);
+record ApplyReq(string Host);
 record AddPeerReq(string Url, string Token);

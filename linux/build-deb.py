@@ -14,8 +14,8 @@ out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(here, f"audiolan_{versi
 now = int(time.time())
 
 DEPENDS = ("libc6, libgcc-s1, libstdc++6, zlib1g, libfontconfig1, libx11-6, libice6, libsm6, "
-           "pulseaudio-utils, playerctl")
-RECOMMENDS = "pipewire-pulse | pulseaudio, libgl1"
+           "pulseaudio-utils, playerctl, xclip, x11-xserver-utils, libxtst6")
+RECOMMENDS = "pipewire-pulse | pulseaudio, libgl1, policykit-1 | polkitd"
 
 def ti(name, size=0, mode=0o644, typ=tarfile.REGTYPE, link=""):
     t = tarfile.TarInfo(name); t.size = size; t.mode = mode; t.type = typ; t.linkname = link

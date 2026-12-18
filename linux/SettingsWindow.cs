@@ -30,6 +30,10 @@ public class SettingsWindow : Window
     readonly ApiClient api;
     string latency = "normal"; double gain = 1.0; bool muteSource = true;
     readonly Dictionary<string, Button> latBtns = new(), gainBtns = new(), muteBtns = new(), autoBtns = new();
+    bool unattended; Dictionary<string, string> keys = new();
+    readonly Dictionary<string, Button> tabBtns = new();
+    readonly Dictionary<string, Button> unBtns = new(), keyBtns = new();
+    string? capturing;
     readonly TextBlock latHint = T.Label("", 12, FontWeight.Normal, T.Muted);
 
     public SettingsWindow(ApiClient api)
@@ -69,16 +73,89 @@ public class SettingsWindow : Window
             tokenBox, copy
         } });
 
-        var close = T.Btn("Cerrar", false, 38); close.Click += (_, _) => Close();
-        Content = new StackPanel { Margin = new Thickness(20), Spacing = 12, Children =
+        var remote = T.CardBox(new StackPanel { Spacing = 6, Children =
         {
-            Head("AUDIO RECIBIDO DE OTRA PC"), audio, Head("SESIÓN"), sys, Head("ESTE EQUIPO"), me, close
-        } };
+            T.Label("Aceptar control sin preguntar", 14, FontWeight.Bold),
+            Seg(unBtns, new[] { ("1", "Sí"), ("0", "No") }, v => { unattended = v == "1"; SaveRemote(); Paint(); }),
+            Note(X11Note()),
+        } });
+
+        var keyRows = new StackPanel { Spacing = 6 };
+        foreach (var (id, def, desc) in HotkeyService.Defs)
+        {
+            var b = T.Btn("", false, 32); b.MinWidth = 190; b.HorizontalAlignment = HorizontalAlignment.Right; keyBtns[id] = b;
+            b.Click += (_, _) => { capturing = id; Paint(); Focus(); };
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+            var l = T.Label(desc, 13); l.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(b, 1); row.Children.Add(l); row.Children.Add(b); keyRows.Children.Add(row);
+        }
+        var reset = T.Btn("Restablecer atajos", false, 34); T.Ghost(reset); reset.Click += (_, _) => { keys = new(); SaveKeys(); };
+        var hot = T.CardBox(new StackPanel { Spacing = 8, Children =
+        {
+            T.Label("Atajos globales", 14, FontWeight.Bold),
+            Note(HotkeyService.Supported ? "Funcionan con AudioLan minimizado. Pulsa uno y luego la nueva combinación (con Ctrl o Alt); Esc cancela." : "Los atajos globales necesitan una sesión Xorg (X11). En Wayland no están disponibles."),
+            keyRows, reset
+        } });
+        hot.IsVisible = true;
+
+        updMsg = Note("");
+        updCheck = T.Btn("Buscar actualizaciones", false, 38); updInstall = T.Btn("Instalar", true, 38); updInstall.IsVisible = false; updInstall.Margin = new Thickness(0, 6, 0, 0);
+        updCheck.Click += async (_, _) =>
+        {
+            updCheck.IsEnabled = false; updMsg.Text = "Buscando…";
+            var u = await api.CheckUpdateAsync();
+            updCheck.IsEnabled = true;
+            if (u is null) { updMsg.Text = "No se pudo comprobar."; return; }
+            if (u.Host is not null) { updMsg.Text = $"Hay una versión nueva: {u.Version} (tienes {u.Current})."; updInstall.Content = $"Instalar {u.Version}"; updInstall.IsVisible = true; }
+            else updMsg.Text = u.Reachable == 0 ? "No se pudo consultar GitHub." : $"Estás al día ({u.Current}).";
+        };
+        updInstall.Click += async (_, _) =>
+        {
+            updInstall.IsEnabled = false; updCheck.IsEnabled = false; updMsg.Text = "Descargando e instalando… se pedirá tu contraseña de administrador.";
+            var (ok, msg) = await api.ApplyUpdateAsync(LinuxUpdate.GhHost);
+            if (ok) updMsg.Text = "Instalado. AudioLan se reinicia…"; else { updMsg.Text = msg; updInstall.IsEnabled = true; updCheck.IsEnabled = true; }
+        };
+        var upd = T.CardBox(new StackPanel { Spacing = 6, Children = { T.Label("Actualizaciones", 14, FontWeight.Bold), Note("Se descargan de GitHub y se comprueba su suma SHA-256 antes de instalar."), updMsg, updCheck, updInstall } });
+
+        const string fw = "sudo ufw allow 5055/tcp && sudo ufw allow 5058/tcp && sudo ufw allow 5059/tcp && sudo ufw allow 5056/udp";
+        var fwBox = T.Input(""); fwBox.Text = fw; fwBox.IsReadOnly = true; fwBox.FontFamily = new FontFamily("monospace"); fwBox.FontSize = 12;
+        var fwCopy = T.Btn("Copiar comando", false, 38);
+        fwCopy.Click += async (_, _) => { await (GetTopLevel(this)?.Clipboard?.SetTextAsync(fw) ?? Task.CompletedTask); fwCopy.Content = "Copiado ✓"; await Task.Delay(1500); fwCopy.Content = "Copiar comando"; };
+        var net = T.CardBox(new StackPanel { Spacing = 8, Children =
+        {
+            T.Label("Liberar puertos del cortafuegos", 14, FontWeight.Bold),
+            Note("Si usas ufw, pega esta línea en una terminal para que las otras PCs te vean (5055, 5058 y 5059 TCP; 5056 UDP). Si ves «token equivocado» o «no se pudo conectar», suele ser esto."),
+            fwBox, fwCopy
+        } });
+
+        var close = T.Btn("Cerrar", false, 38); close.Click += (_, _) => Close();
+        // Pestañas: cada grupo de ajustes en su panel, para que la ventana no sea una lista interminable.
+        var panels = new (string Key, string Title, Control Body)[]
+        {
+            ("audio", "Audio", audio), ("keys", "Atajos", hot), ("remote", "Remoto", remote),
+            ("general", "General", new StackPanel { Spacing = 12, Children = { sys, net, upd, me } })
+        };
+        var tabGrid = new UniformGrid { Columns = panels.Length };
+        foreach (var (key, title, body) in panels)
+        {
+            var tb = T.SegBtn(title); tabBtns[key] = tb; tabGrid.Children.Add(tb);
+            tb.Click += (_, _) => { foreach (var p in panels) p.Body.IsVisible = p.Key == key; foreach (var (k, bt) in tabBtns) T.SegStyle(bt, k == key); };
+            body.IsVisible = key == "audio";
+        }
+        foreach (var (k, bt) in tabBtns) T.SegStyle(bt, k == "audio");
+        var stack = new StackPanel { Spacing = 14 };
+        foreach (var p in panels) p.Body.MinHeight = 0;
+        stack.Children.Add(T.SegBox(tabGrid));
+        var holder = new Panel { MinHeight = 470 };
+        foreach (var p in panels) { p.Body.VerticalAlignment = VerticalAlignment.Top; holder.Children.Add(p.Body); }
+        stack.Children.Add(holder);
+        stack.Children.Add(close);
+        Content = new ScrollViewer { VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, MaxHeight = 760, Content = new Border { Padding = new Thickness(20), Child = stack } };
+        KeyDown += OnCaptureKey;
 
         Opened += async (_, _) =>
         {
             var s = await api.GetSettingsAsync();
-            if (s is not null) { latency = s.Latency; gain = s.Gain; muteSource = s.MuteSource; }
+            if (s is not null) { latency = s.Latency; gain = s.Gain; muteSource = s.MuteSource; unattended = s.Unattended == true; keys = s.Keys is null ? new() : new(s.Keys); }
             Paint();
         };
         Paint();
@@ -101,8 +178,35 @@ public class SettingsWindow : Window
         foreach (var (k, b) in gainBtns) T.SegStyle(b, Math.Abs(double.Parse(k, System.Globalization.CultureInfo.InvariantCulture) - gain) < 0.01);
         foreach (var (k, b) in muteBtns) T.SegStyle(b, (k == "1") == muteSource);
         foreach (var (k, b) in autoBtns) T.SegStyle(b, (k == "1") == Autostart.Enabled);
+        foreach (var (k, b) in unBtns) T.SegStyle(b, (k == "1") == unattended);
+        foreach (var (id, def, _) in HotkeyService.Defs)
+        {
+            var combo = keys.TryGetValue(id, out var c) && !string.IsNullOrWhiteSpace(c) ? c : def;
+            var st = HotkeyService.Status.FirstOrDefault(x => x.Id == id);
+            keyBtns[id].Content = capturing == id ? "Pulsa la combinación…" : Combo.Pretty(combo) + (st is { Ok: false } && HotkeyService.Supported ? "  ⚠" : "");
+            T.Style(keyBtns[id], capturing == id);
+        }
         latHint.Text = latency switch { "low" => "Poco retraso (unos 60 ms); puede cortarse si la red va justa.", "stable" => "Más margen (unos 250 ms): sonido continuo aunque la red falle un poco.", _ => "Equilibrado (unos 120 ms). Recomendado." };
     }
+
+    static string X11Note() => "Si está en «No», cada petición de control pide permiso en esta PC. En «Sí» se acepta sola con la sesión visible: útil para un equipo sin teclado ni monitor, pero cualquiera con el token podría controlarla.";
+
+    void SaveRemote() => _ = api.SetSettingsAsync(new AudioSettings(latency, gain, muteSource, null, unattended));
+    void SaveKeys() { _ = api.SetSettingsAsync(new AudioSettings(latency, gain, muteSource, new Dictionary<string, string>(keys))); capturing = null; Paint(); _ = Task.Delay(500).ContinueWith(_ => Avalonia.Threading.Dispatcher.UIThread.Post(Paint)); }
+
+    void OnCaptureKey(object? sender, Avalonia.Input.KeyEventArgs e)
+    {
+        if (capturing is null) return;
+        e.Handled = true;
+        if (e.Key == Avalonia.Input.Key.Escape) { capturing = null; Paint(); return; }
+        if (e.Key is Avalonia.Input.Key.LeftCtrl or Avalonia.Input.Key.RightCtrl or Avalonia.Input.Key.LeftAlt or Avalonia.Input.Key.RightAlt or Avalonia.Input.Key.LeftShift or Avalonia.Input.Key.RightShift or Avalonia.Input.Key.LWin or Avalonia.Input.Key.RWin) return;
+        bool ctrl = e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Control), alt = e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Alt), shift = e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Shift);
+        var combo = Combo.Format(ctrl, alt, shift, e.Key.ToString());
+        if (!Combo.TryParse(combo, out _, out _)) return;           // exige Ctrl o Alt y una tecla conocida
+        keys[capturing] = combo; SaveKeys();
+    }
+
+    Button updCheck = null!, updInstall = null!; TextBlock updMsg = null!;
 
     void Save() => _ = api.SetSettingsAsync(new AudioSettings(latency, gain, muteSource));
 }

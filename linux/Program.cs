@@ -47,6 +47,7 @@ builder.Services.AddSingleton(discovery);
 builder.Services.AddHostedService(_ => discovery);
 builder.Services.AddHostedService(_ => sender);
 builder.Services.AddHostedService(_ => new AudioServerService(store, receiver));
+builder.Services.AddHostedService(_ => new DesktopServer(token));
 var app = builder.Build();
 
 var api = app.MapGroup("/api");
@@ -136,6 +137,14 @@ api.MapPost("/settings", (AudioSettings s) =>
 api.MapGet("/version", () => Results.Ok(new VersionInfo("0.0.0.0", null)));
 api.MapGet("/about", () => Results.Ok(new { version = AppInfo.Version.ToString(3), platform = "linux" }));
 
+api.MapGet("/update/check", async () => Results.Ok(await LinuxUpdate.CheckAsync()));
+api.MapPost("/update/apply", async (ApplyReq r) =>
+{
+    if (r.Host != LinuxUpdate.GhHost) return Results.BadRequest("Solo se puede actualizar desde GitHub.");
+    var (ok, msg) = await LinuxUpdate.ApplyAsync(() => { LinuxUpdate.Relaunch(args.Where(a => a != "--selftest").ToArray()); new Thread(() => { Thread.Sleep(600); UiBridge.Quit(); }) { IsBackground = true }.Start(); });
+    return ok ? Results.Ok() : Results.BadRequest(msg);
+});
+
 api.MapGet("/remote/{host}/{**path}", async (string host, string path) =>
 {
     var p = store.Get(host);
@@ -182,7 +191,7 @@ if (noGui)
     return 0;
 }
 
-UiBridge.Port = port; UiBridge.Token = token; UiBridge.StartMinimized = args.Contains("--minimized");
+UiBridge.Peers = store; UiBridge.Port = port; UiBridge.Token = token; UiBridge.StartMinimized = args.Contains("--minimized");
 int code;
 try
 {

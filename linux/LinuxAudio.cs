@@ -91,7 +91,7 @@ public class AudioSender : BackgroundService
         }
     }
 
-    static async Task<string?> ReadLine(NetworkStream ns, CancellationToken ct)
+    internal static async Task<string?> ReadLine(NetworkStream ns, CancellationToken ct)
     {
         var sb = new StringBuilder(); var b = new byte[1];
         while (sb.Length < 200)

@@ -51,8 +51,8 @@ class PcCard : Border
     readonly TextBlock title, sub, vv, pillText;
     readonly Border pillBox, pillDot, cover;
     readonly Avalonia.Controls.Shapes.Path note;
-    readonly Button prev, play, next, mute, remove, listenBtn, srvBtn, appsBtn;
-    readonly Slider vol; readonly Grid controls, actions; readonly StackPanel appsPanel; readonly TextBlock appsMsg;
+    readonly Button prev, play, next, mute, remove, listenBtn, srvBtn, appsBtn, deskBtn;
+    readonly Slider vol; readonly Grid controls, actions, extras; readonly StackPanel appsPanel; readonly TextBlock appsMsg;
     readonly Dictionary<string, AppRow> rows = new();
     public Func<bool, Task>? OnServer;
     bool isServer, muted, listeningHere, expanded, updating;
@@ -117,7 +117,15 @@ class PcCard : Border
         listenBtn.Margin = new Thickness(0, 0, 4, 0); srvBtn.Margin = new Thickness(4, 0, 0, 0);
         Grid.SetColumn(listenBtn, 0); Grid.SetColumn(srvBtn, 1); actions.Children.Add(listenBtn); actions.Children.Add(srvBtn);
 
-        appsBtn = T.Btn("Volumen por aplicación  ▾", false, 34); appsBtn.IsVisible = false; T.Ghost(appsBtn); appsBtn.Margin = new Thickness(0, 6, 0, 0); appsBtn.FontWeight = FontWeight.Medium;
+        deskBtn = T.Btn("Escritorio remoto", false, 34); deskBtn.IsVisible = false; T.Ghost(deskBtn); deskBtn.FontWeight = FontWeight.Medium;
+        deskBtn.Click += (_, _) =>
+        {
+            var p = host is null ? null : UiBridge.Peers?.Get(host);
+            if (p is not null) new DesktopViewerWindow(p.Host, p.Url, p.Token).Show();
+        };
+        appsBtn = T.Btn("Volumen por aplicación  ▾", false, 34); appsBtn.IsVisible = false; T.Ghost(appsBtn); appsBtn.FontWeight = FontWeight.Medium;
+        extras = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), Margin = new Thickness(0, 6, 0, 0) };
+        Grid.SetColumn(deskBtn, 0); Grid.SetColumn(appsBtn, 1); extras.Children.Add(deskBtn); extras.Children.Add(appsBtn);
         appsMsg = T.Label("", 12.5, FontWeight.Normal, T.Muted); appsMsg.Margin = new Thickness(2, 6);
         appsPanel = new StackPanel { Margin = new Thickness(0, 4, 0, 0), IsVisible = false, Children = { appsMsg } };
         appsBtn.Click += (_, _) =>
@@ -126,7 +134,7 @@ class PcCard : Border
             appsPanel.IsVisible = expanded; if (expanded) _ = RefreshAppsAsync();
         };
 
-        Child = new StackPanel { Children = { head, playing, controls, actions, appsBtn, appsPanel } };
+        Child = new StackPanel { Children = { head, playing, controls, actions, extras, appsPanel } };
     }
 
     public async Task RefreshAppsAsync()
@@ -164,6 +172,8 @@ class PcCard : Border
         Grid.SetColumnSpan(srvBtn, listenBtn.IsVisible ? 1 : 2); Grid.SetColumn(srvBtn, listenBtn.IsVisible ? 1 : 0);
         srvBtn.Margin = listenBtn.IsVisible ? new Thickness(4, 0, 0, 0) : new Thickness(0);
         actions.IsVisible = srvBtn.IsVisible || listenBtn.IsVisible;
+        deskBtn.IsVisible = up && Host is not null;
+        Grid.SetColumn(appsBtn, deskBtn.IsVisible ? 1 : 0); Grid.SetColumnSpan(appsBtn, deskBtn.IsVisible ? 1 : 2); extras.IsVisible = deskBtn.IsVisible || appsBtn.IsVisible;
         if (!up)
         {
             SetPill(error == "token" ? "Token rechazado" : "Sin conexión", T.Bad);
