@@ -160,6 +160,7 @@ public class AudioReceiver
         public CancellationTokenSource Cts = new();
         public volatile string State = "connecting";
         public volatile GainLimiterProvider? Gain;
+        public string LastError = "";
     }
 
     readonly System.Collections.Concurrent.ConcurrentDictionary<string, Source> sources = new(StringComparer.OrdinalIgnoreCase);
@@ -260,7 +261,11 @@ public class AudioReceiver
                 }
             }
             catch (OperationCanceledException) { break; }
-            catch { }
+            catch (Exception e)
+            {
+                var msg = $"audio de {src.Host}: {e.GetType().Name}: {e.Message}";
+                if (msg != src.LastError) { src.LastError = msg; Diag.Log(msg); }       // el motivo de cada corte, sin repetir el mismo
+            }
             src.Gain = null;
             if (ct.IsCancellationRequested) break;
             src.State = "reconnecting";

@@ -40,7 +40,7 @@ builder.Services.AddSingleton(discovery);
 builder.Services.AddHostedService(_ => discovery);
 builder.Services.AddHostedService(_ => sender);
 builder.Services.AddHostedService(_ => desktop);
-builder.Services.AddHostedService(_ => new BtService(port));
+builder.Services.AddHostedService(_ => new BtService(port, store));
 builder.Services.AddHostedService(_ => new AudioServerService(store, receiver));
 var app = builder.Build();
 

@@ -23,6 +23,11 @@ public static class BtTunnel
 
     static readonly ConcurrentDictionary<string, int> local = new();      // "dirección|uuid" -> puerto local
     public static volatile List<BtDevice> Nearby = new();
+    // Mientras hay un enlace Bluetooth en uso, la búsqueda se pausa: preguntar por SDP a un equipo con el que se está transmitiendo
+    // compite con el audio en la misma radio y lo corta. Tampoco hace falta buscar a los equipos que ya están vinculados.
+    static int active;
+    public static bool Busy => Volatile.Read(ref active) > 0;
+    public static volatile HashSet<string> Linked = new();
 
     // ---------- Lado servidor: publica el servicio y lo enlaza con el puerto TCP local ----------
     public static async Task Serve(Guid uuid, int port, string what, CancellationToken ct)
@@ -56,6 +61,7 @@ public static class BtTunnel
     static async Task Bridge(StreamSocket s, int port)
     {
         using var sock = s;
+        Interlocked.Increment(ref active);
         try
         {
             using var tcp = new TcpClient { NoDelay = true };
@@ -64,6 +70,7 @@ public static class BtTunnel
             await Join(sock.InputStream.AsStreamForRead(), sock.OutputStream.AsStreamForWrite(), tcp.GetStream());
         }
         catch { }
+        finally { Interlocked.Decrement(ref active); }
     }
 
     // ---------- Lado cliente: un puerto local por PC y servicio que reenvía al Bluetooth de la otra ----------
@@ -90,6 +97,7 @@ public static class BtTunnel
         using var _c = c;
         c.NoDelay = true;
         BluetoothDevice? dev = null; StreamSocket? sock = null;
+        Interlocked.Increment(ref active);
         try
         {
             dev = await BluetoothDevice.FromBluetoothAddressAsync(Convert.ToUInt64(address, 16));
@@ -102,7 +110,7 @@ public static class BtTunnel
             await Join(sock.InputStream.AsStreamForRead(), sock.OutputStream.AsStreamForWrite(), c.GetStream());
         }
         catch { }
-        finally { sock?.Dispose(); dev?.Dispose(); }
+        finally { sock?.Dispose(); dev?.Dispose(); Interlocked.Decrement(ref active); }
     }
 
     // Copia en ambos sentidos hasta que uno de los dos lados se cierra.
@@ -135,6 +143,7 @@ public static class BtTunnel
     {
         var report = new System.Collections.Concurrent.ConcurrentBag<string>();
         string note;
+        if (Busy) return lastSeen.Values.Where(v => DateTime.UtcNow - v.Seen < TimeSpan.FromSeconds(90)).Select(v => v.Dev).OrderBy(d => d.Name).ToList();
         try
         {
             var sid = RfcommServiceId.FromUuid(uuid);
@@ -146,6 +155,7 @@ public static class BtTunnel
                 {
                     using var dev = await BluetoothDevice.FromIdAsync(info.Id);
                     if (dev is null) { report.Add($"{name}: no se pudo abrir"); return; }
+                    if (Linked.Contains(dev.BluetoothAddress.ToString("X12"))) { report.Add($"{dev.Name}: ya vinculado"); return; }
                     name = dev.Name;
                     var cls = dev.ClassOfDevice.MajorClass;
                     if (cls is not (BluetoothMajorClass.Computer or BluetoothMajorClass.Phone or BluetoothMajorClass.Miscellaneous)) { report.Add($"{name}: ignorado ({cls})"); return; }
@@ -176,8 +186,8 @@ public static class BtTunnel
 // Publica el control por Bluetooth y mantiene al día la lista de PCs cercanas.
 public class BtService : BackgroundService
 {
-    readonly int port;
-    public BtService(int port) { this.port = port; }
+    readonly int port; readonly PeerStore store;
+    public BtService(int port, PeerStore store) { this.port = port; this.store = store; }
 
     protected override Task ExecuteAsync(CancellationToken ct)
     {
@@ -185,6 +195,7 @@ public class BtService : BackgroundService
         {
             while (!ct.IsCancellationRequested)
             {
+                BtTunnel.Linked = store.All().Where(p => p.Bt is not null).Select(p => p.Bt!.ToUpperInvariant()).ToHashSet();
                 BtTunnel.Nearby = await BtTunnel.Scan(BtTunnel.ControlUuid);
                 try { await Task.Delay(20000, ct); } catch { break; }
             }

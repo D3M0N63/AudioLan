@@ -21,6 +21,9 @@ public static class BtTunnel
     public static readonly Guid DesktopUuid = new("6f1f5a10-7a0c-4c1e-9d3a-a0d10a1a0003");
 
     public static volatile List<BtDevice> Nearby = new();
+    // Mientras hay un enlace Bluetooth en uso, la búsqueda se pausa: preguntar por SDP compite con el audio en la misma radio y lo corta.
+    static int active;
+    public static bool Busy => Volatile.Read(ref active) > 0;
     static readonly ConcurrentDictionary<string, int> local = new();          // "dirección|uuid" -> puerto local
     static readonly ConcurrentDictionary<string, int> channels = new();       // "dirección|uuid" -> canal RFCOMM
     static readonly ConcurrentDictionary<string, (BtDevice Dev, DateTime Seen)> lastSeen = new();
@@ -91,6 +94,7 @@ public static class BtTunnel
 
     static async Task Bridge(Stream bt, int port)
     {
+        Interlocked.Increment(ref active);
         try
         {
             using var tcp = new TcpClient { NoDelay = true };
@@ -99,7 +103,7 @@ public static class BtTunnel
             await Join(bt, tcp.GetStream());
         }
         catch { }
-        finally { bt.Dispose(); }
+        finally { bt.Dispose(); Interlocked.Decrement(ref active); }
     }
 
     // ---------- Cliente: puerto local por PC y servicio ----------
@@ -127,6 +131,7 @@ public static class BtTunnel
         using var _c = c;
         c.NoDelay = true;
         FdStream? bt = null;
+        Interlocked.Increment(ref active);
         try
         {
             string key = address + "|" + uuid;
@@ -140,7 +145,7 @@ public static class BtTunnel
             await Join(bt, c.GetStream());
         }
         catch { }
-        finally { bt?.Dispose(); }
+        finally { bt?.Dispose(); Interlocked.Decrement(ref active); }
     }
 
     static byte[] BdAddr(string hex12)
@@ -225,6 +230,7 @@ public static class BtTunnel
 
     public static async Task Scan(Guid uuid)
     {
+        if (Busy) return;
         var report = new ConcurrentBag<string>();
         string note;
         try
