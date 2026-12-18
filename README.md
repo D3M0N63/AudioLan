@@ -32,7 +32,7 @@ Es una aplicación nativa (C# / .NET 8): un único `.exe` en Windows y un paquet
 
 | | |
 |---|---|
-| **Windows y Debian** | Aplicación nativa para ambos sistemas. Las dos versiones tienen las mismas funciones (ver [comparativa](#instalación-en-debian-y-derivados)). |
+| **Windows, Debian y Android** | Aplicación nativa para Windows y Debian, con las mismas funciones (ver [comparativa](#instalación-en-debian-y-derivados)), y una app de [Android](#audiolan-para-android). |
 | **Panel de equipos** | Volumen, silencio, reproducir/pausar y siguiente/anterior de cualquier PC, más volumen por aplicación. |
 | **Audio compartido** | Una PC reproduce el audio de otra por su salida predeterminada. Opcionalmente la PC de origen se silencia mientras tanto. |
 | **Servidor de audio** | Eliges una PC y esta escucha automáticamente a todas las demás a la vez, sin elegirlas una por una. |
@@ -40,6 +40,7 @@ Es una aplicación nativa (C# / .NET 8): un único `.exe` en Windows y un paquet
 | **PCs sin monitor** | Modo «aceptar sin preguntar» para controlar un equipo que no tiene a nadie delante. |
 | **Ventanas de administrador** | Componente opcional que permite ver y usar los avisos de UAC durante el control remoto. |
 | **Atajos globales** | Volumen, silencio, reproducción, cambio de equipo y escucha, todos configurables. |
+| **Vincular celulares con QR** | Windows y Debian muestran un código QR; la app de Android lo escanea y vincula sin escribir dirección ni token. |
 | **Actualizaciones** | Desde GitHub Releases o desde otra de tus PCs, con verificación SHA-256. |
 | **Instalador** | Asistente por usuario, sin permisos de administrador, con desinstalación desde *Aplicaciones instaladas*. |
 
@@ -71,7 +72,7 @@ Hay una versión nativa para Linux (Debian 12 o más nuevo, Ubuntu y derivados, 
 </p>
 
 ```bash
-sudo apt install ./audiolan_1.16.0_amd64.deb      # instala también pulseaudio-utils, playerctl, xclip y xrandr
+sudo apt install ./audiolan_1.17.0_amd64.deb      # instala también pulseaudio-utils, playerctl, xclip y xrandr
 audiolan                                         # o búscalo en el menú de aplicaciones
 ```
 
@@ -95,7 +96,7 @@ Compilar el paquete (desde Windows o Linux, con el SDK de .NET 8):
 ```bash
 cd linux
 dotnet publish -c Release -r linux-x64 --self-contained -p:DebugType=none -o publish
-python3 build-deb.py publish audiolan_1.16.0_amd64.deb
+python3 build-deb.py publish audiolan_1.17.0_amd64.deb
 audiolan --selftest      # comprueba los lectores de pactl y playerctl
 ```
 
@@ -195,7 +196,18 @@ Una app de Android (10 o posterior) con las mismas funciones que la de escritori
 3. Para ver y controlar una PC desde el celular, en la PC pulsa el icono de código QR (**Vincular un celular**) y en la app toca **Escanear QR de una PC**: queda vinculada sin escribir dirección ni token. También funciona con la cámara del sistema (el QR es un enlace `audiolan://pair?...`) o a mano con la dirección y el token.
 4. Para escuchar el audio del celular en una PC, vincula el celular en esa PC (aparece en «Equipos encontrados» o con su dirección y token) y pulsa **Escuchar su audio aquí**.
 
-Limitaciones: algunas apps impiden que se capture su audio (por ejemplo las de streaming con DRM) y seguirán sonando solo en el celular. El celular y la PC deben estar en la misma red Wi-Fi. Para compilarla: `python android/build.py` (usa el SDK de Android y el JDK de Android Studio; no necesita Gradle; descarga y verifica la librería zxing del lector de QR la primera vez). El código QR contiene el token de la PC: no lo compartas.
+**Instalación y Play Protect.** La APK no viene de Play Store y está firmada con una clave propia, por lo que Play Protect puede avisar o bloquearla. Toca **Más detalles → Instalar de todos modos**, o desactiva temporalmente *Analizar apps con Play Protect* mientras la instalas. En Android 13 o posterior, para activar el servicio de accesibilidad hay que permitir antes los ajustes restringidos (Ajustes → Apps → AudioLan → ⋮ → *Permitir ajustes restringidos*).
+
+**Estado de las pruebas.** La app de Android se ha probado solo en un emulador (panel, vinculación por enlace, ver la pantalla del celular, cámara del escáner y ajustes). Sin probar en un celular real: los gestos y el teclado del visor frente a una PC real, el control por accesibilidad, escuchar el audio de una PC, el actualizador, la captura de TikTok/Facebook/YouTube y el escaneo de un QR con una cámara física.
+
+**Limitaciones.**
+- Algunas apps impiden que se capture su audio (por ejemplo las de streaming con DRM) y seguirán sonando solo en el celular. Las pantallas protegidas salen en negro en el escritorio remoto.
+- El celular y la PC deben estar en la misma red Wi-Fi. Compartir pantalla o audio exige aceptar el aviso de Android cada vez, y la app no se inicia sola con el celular.
+- Las PCs ven la música del celular como un genérico «Celular» (sin título ni artista), no pueden ajustar el volumen por aplicación del celular y «Silenciar el otro equipo» no se aplica.
+- El portapapeles solo viaja de la PC al celular. Al controlar el celular, el texto solo se añade al final del campo (sin combinaciones Ctrl), el desplazamiento es aproximado, la captura no se ajusta al girar el celular y va a unos 15 fotogramas por segundo.
+- Solo español y tema oscuro; sin diseño para tablets ni horizontal.
+
+Para compilarla: `python android/build.py` (usa el SDK de Android y el JDK de Android Studio; no necesita Gradle; descarga y verifica la librería zxing del lector de QR la primera vez). El código QR contiene el token de la PC: no lo compartas.
 
 ## Seguridad
 
@@ -212,7 +224,7 @@ AudioLan está pensado para **redes locales de confianza**.
 - Solo red local. En Debian, el control de escritorio y los atajos globales necesitan Xorg: en una sesión Wayland no están disponibles (elige «Xorg» en la pantalla de inicio de sesión). Esa versión está probada solo en parte y no en todas las distribuciones.
 - El control de escritorio no muestra la pantalla de bloqueo ni la de inicio de sesión.
 - El portapapeles compartido es solo texto (hasta 1 MB).
-- El ejecutable no está firmado.
+- El ejecutable de Windows no está firmado y la APK de Android tampoco viene de Play Store (ver [Android](#audiolan-para-android)).
 
 ## Compilar desde el código
 
