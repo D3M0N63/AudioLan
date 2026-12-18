@@ -282,7 +282,7 @@ public class MainWindow : Window
 
     static void Section(string text, out TextBlock tb)
     {
-        tb = T.Label(text.ToUpperInvariant(), 11, FontWeight.Bold, T.Muted); tb.Margin = new Thickness(4, 20, 0, 10); tb.TextTrimming = TextTrimming.None;
+        tb = T.Label(text, 12, FontWeight.Bold, T.Muted); tb.Margin = new Thickness(4, 20, 0, 10); tb.TextTrimming = TextTrimming.None;
     }
 
     // El alto sigue al contenido, sin pasar del área útil de la pantalla (si no cabe, se desplaza con la rueda y sin barra).

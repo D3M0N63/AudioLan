@@ -38,7 +38,7 @@ public class OsdForm : Form
     {
         var g = e.Graphics; g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
         using (var pen = new Pen(Theme.Edge, 2)) using (var p = Theme.Round(new RectangleF(1, 1, Width - 2, Height - 2), 15)) g.DrawPath(pen, p);
-        TextRenderer.DrawText(g, head.ToUpper(), Theme.F(8, FontStyle.Bold), new Rectangle(22, 14, Width - 44, 18), Theme.Muted, TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+        TextRenderer.DrawText(g, head, Theme.F(9, FontStyle.Bold), new Rectangle(22, 14, Width - 44, 18), Theme.Muted, TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
         TextRenderer.DrawText(g, line, Theme.F(14, FontStyle.Bold), new Rectangle(22, 34, Width - 44, 28), Theme.Text, TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
         if (bar is int v)
         {

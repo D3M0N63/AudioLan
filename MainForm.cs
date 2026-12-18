@@ -65,7 +65,7 @@ public class PcCard : RoundPanel
     public PcCard(string? host, string displayName, int width, ApiClient api, Func<Task> refresh)
     {
         this.api = api; Host = host; realName = displayName; Width = width; baseHeight = (host is null ? 184 : 268) + 30 + 12; Height = baseHeight; Margin = new Padding(0, 0, 0, 12);
-        var f = Theme.F(11.5f, FontStyle.Bold);
+        var f = Theme.D(11.5f);
         var shown = displayName;
         name = Theme.Lbl(shown, f, Theme.Text, Fill, 20, 16, TextRenderer.MeasureText(shown, f).Width + 6, 24);
         name.Cursor = Cursors.Hand; new ToolTip().SetToolTip(name, "Clic para cambiar el nombre (se ve igual en todas tus PCs)");
@@ -104,7 +104,7 @@ public class PcCard : RoundPanel
         mute.Click += async (_, _) => { await api.PostAsync(host, "mute", new { muted = !muted }); await refresh(); };
 
         vol.Left = 208; vol.Top = cy - 12; vol.Width = width - 208 - 64; vol.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-        vv = Theme.Lbl("", Theme.F(10, FontStyle.Bold), Theme.Muted, Fill, width - 20 - 40, cy - 10, 40, 20);
+        vv = Theme.Lbl("", Theme.D(10.5f), Theme.Muted, Fill, width - 20 - 40, cy - 10, 40, 20);
         vv.TextAlign = ContentAlignment.MiddleRight; vv.Anchor = AnchorStyles.Top | AnchorStyles.Right;
         vol.UserChanged += (_, _) =>
         {
@@ -255,7 +255,7 @@ public class MainForm : Form
 
     Label Section(string text)
     {
-        var l = Theme.Lbl(text.ToUpper(), Theme.F(8, FontStyle.Bold), Theme.Muted, Theme.Bg, 0, 0, W, 18);
+        var l = Theme.Lbl(text, Theme.F(9, FontStyle.Bold), Theme.Muted, Theme.Bg, 0, 0, W, 20);
         l.Margin = new Padding(0, 14, 0, 8); fluid.Add(l); return l;
     }
 
@@ -458,7 +458,7 @@ public class MainForm : Form
         foreach (var f in list.Where(f => !shown.ContainsKey(f.Host)))
         {
             var p = new RoundPanel { Width = W, Height = 112, Margin = new Padding(0, 0, 0, 12) };
-            var nm = Theme.Lbl(f.Host, Theme.F(11.5f, FontStyle.Bold), Theme.Text, p.Fill, 20, 14, 260, 24);
+            var nm = Theme.Lbl(f.Host, Theme.D(11.5f), Theme.Text, p.Fill, 20, 14, 260, 24);
             var ad = Theme.Lbl(f.Url.StartsWith("bt:") ? "Emparejada por Bluetooth" : f.Url.Replace("http://", ""), Theme.F(9), Theme.Muted, p.Fill, 20, 38, 260, 18);
             var tok = new Field("Token de ese equipo", W - 40 - 116) { Left = 20, Top = 62, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             var b = new TextButton("Vincular", 108, true) { Left = W - 20 - 108, Top = 63, Anchor = AnchorStyles.Top | AnchorStyles.Right };

@@ -26,9 +26,10 @@ public static class UiBridge
 public static class T
 {
     static IBrush B(string hex) => new SolidColorBrush(Color.Parse(hex));
-    public static readonly IBrush Bg = B("#14161A"), Card = B("#1C1F25"), Edge = B("#2A2E36"), Field = B("#15171C"), Text = B("#E8EAED"),
-        Muted = B("#8A919C"), Hover = B("#2E323B"), Accent = B("#F2A33C"), AccentHover = B("#F7B862"), AccentText = B("#201608"),
-        Good = B("#4CAF7A"), Bad = B("#E5645A"), Transparent = Brushes.Transparent;
+    // Paleta de «rack de estudio»: la misma que la de Windows (chasis grafito con matiz verdoso; verde, ámbar y rojo como los LED de un medidor).
+    public static readonly IBrush Bg = B("#0E1215"), Card = B("#151B1F"), Edge = B("#252E34"), Field = B("#0B0F12"), Text = B("#E4E9EB"),
+        Muted = B("#86949C"), Hover = B("#1F2930"), Accent = B("#F2A33C"), AccentHover = B("#F7B862"), AccentText = B("#201608"),
+        Good = B("#5CC98B"), Bad = B("#E5645A"), Transparent = Brushes.Transparent;
 
     public const string Play = "M8,5 L19,12 L8,19 Z", Pause = "M7,5 H11 V19 H7 Z M13,5 H17 V19 H13 Z",
         Prev = "M6,5 H8 V19 H6 Z M20,5 V19 L9,12 Z", Next = "M16,5 H18 V19 H16 Z M4,5 L15,12 L4,19 Z",
@@ -48,7 +49,7 @@ public static class T
     {
         var b = new Button
         {
-            Content = text, Height = height, CornerRadius = new CornerRadius(10), FontSize = 13, FontWeight = FontWeight.SemiBold,
+            Content = text, Height = height, CornerRadius = new CornerRadius(6), FontSize = 13, FontWeight = FontWeight.SemiBold,
             HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Stretch, BorderThickness = new Thickness(1), Cursor = new Cursor(StandardCursorType.Hand)
         };
@@ -94,7 +95,7 @@ public static class T
             ["SliderTrackThemeHeight"] = 6.0, ["SliderHorizontalThumbWidth"] = 18.0, ["SliderHorizontalThumbHeight"] = 18.0,
             ["SliderTrackValueFill"] = Accent, ["SliderTrackValueFillPointerOver"] = AccentHover, ["SliderTrackValueFillPressed"] = AccentHover,
             ["SliderTrackValueFillDisabled"] = Accent,
-            ["SliderTrackFill"] = B("#2A2E36"), ["SliderTrackFillPointerOver"] = B("#2A2E36"), ["SliderTrackFillPressed"] = B("#2A2E36"),
+            ["SliderTrackFill"] = B("#252E34"), ["SliderTrackFillPointerOver"] = B("#252E34"), ["SliderTrackFillPressed"] = B("#252E34"),
             ["SliderThumbBackground"] = B("#F5F6F8"), ["SliderThumbBackgroundPointerOver"] = Brushes.White, ["SliderThumbBackgroundPressed"] = Brushes.White,
             ["SliderContainerBackground"] = Brushes.Transparent, ["SliderContainerBackgroundPointerOver"] = Brushes.Transparent, ["SliderContainerBackgroundPressed"] = Brushes.Transparent
         }

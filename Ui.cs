@@ -9,10 +9,11 @@ namespace AudioLan;
 // Paleta: neutros azulados + ámbar (aguja de VU) como único acento. Verde/rojo solo para estado.
 public static class Theme
 {
-    public static readonly Color Bg = Color.FromArgb(20, 22, 26), Card = Color.FromArgb(28, 31, 37), Edge = Color.FromArgb(42, 46, 54),
-        FieldBg = Color.FromArgb(21, 23, 28), Text = Color.FromArgb(232, 234, 237), Muted = Color.FromArgb(138, 145, 156),
-        Hover = Color.FromArgb(46, 50, 59), Accent = Color.FromArgb(242, 163, 60), AccentHover = Color.FromArgb(247, 184, 98),
-        AccentText = Color.FromArgb(32, 22, 8), Good = Color.FromArgb(76, 175, 122), Bad = Color.FromArgb(229, 100, 90);
+    // Paleta de «rack de estudio»: chasis grafito con un matiz verdoso, paneles con filo de luz arriba y tres LED (verde, ámbar, rojo) que también pintan el medidor de volumen.
+    public static readonly Color Bg = Color.FromArgb(14, 18, 21), Card = Color.FromArgb(21, 27, 31), Edge = Color.FromArgb(37, 46, 52), Rim = Color.FromArgb(52, 64, 72),
+        FieldBg = Color.FromArgb(11, 15, 18), Text = Color.FromArgb(228, 233, 235), Muted = Color.FromArgb(134, 148, 156),
+        Hover = Color.FromArgb(31, 41, 48), Accent = Color.FromArgb(242, 163, 60), AccentHover = Color.FromArgb(247, 184, 98),
+        AccentText = Color.FromArgb(32, 22, 8), Good = Color.FromArgb(92, 201, 139), Bad = Color.FromArgb(229, 100, 90);
 
     static string Pick(params string[] names)
     {
@@ -20,7 +21,7 @@ public static class Theme
         return names.FirstOrDefault(have.Contains) ?? names[^1];
     }
     public static readonly string UI = Pick("Segoe UI Variable Text", "Segoe UI");
-    public static readonly string Display = Pick("Segoe UI Variable Display", "Segoe UI");
+    public static readonly string Display = Pick("Bahnschrift", "Segoe UI Variable Display", "Segoe UI");   // rotulado industrial para nombres de equipo y cifras
     public static readonly string Icons = Pick("Segoe Fluent Icons", "Segoe MDL2 Assets");
 
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int val, int size);
@@ -31,6 +32,7 @@ public static class Theme
     }
 
     public static Font F(float size, FontStyle st = FontStyle.Regular) => new(UI, size, st);
+    public static Font D(float size, FontStyle st = FontStyle.Bold) => new(Display, size + 0.5f, st);
 
     public static GraphicsPath Round(RectangleF r, float rad)
     {
@@ -46,7 +48,7 @@ public static class Theme
 
 public class RoundPanel : Panel
 {
-    public int Radius = 14;
+    public int Radius = 8;
     public Color Fill = Theme.Card, EdgeColor = Theme.Edge;
     public RoundPanel() { DoubleBuffered = true; ResizeRedraw = true; BackColor = Fill; }
     protected override void OnPaintBackground(PaintEventArgs e) => e.Graphics.Clear(Parent?.BackColor ?? Theme.Bg);
@@ -56,6 +58,7 @@ public class RoundPanel : Panel
         using var p = Theme.Round(new RectangleF(.5f, .5f, Width - 1, Height - 1), Radius);
         using var b = new SolidBrush(Fill); g.FillPath(b, p);
         using var pen = new Pen(EdgeColor); g.DrawPath(pen, p);
+        if (Radius >= 6 && Width > Radius * 2 + 4) { using var rim = new Pen(Theme.Rim); g.DrawLine(rim, Radius, .5f, Width - 1 - Radius, .5f); }     // filo de luz, como el canto de una placa de metal
     }
 }
 
@@ -104,12 +107,12 @@ public class TextButton : Control
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias; g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
-        using var p = Theme.Round(new RectangleF(.5f, .5f, Width - 1, Height - 1), 8);
+        using var p = Theme.Round(new RectangleF(.5f, .5f, Width - 1, Height - 1), 6);
         using var b = new SolidBrush(Primary ? (hover ? Theme.AccentHover : Theme.Accent) : (hover ? Theme.Hover : Theme.Card));
         g.FillPath(b, p);
         if (!Primary) { using var pen = new Pen(Theme.Edge); g.DrawPath(pen, p); }
         TextRenderer.DrawText(g, Text, Font, ClientRectangle, Primary ? Theme.AccentText : Theme.Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
-        if (Focused && ShowFocusCues) { using var pen = new Pen(Theme.Accent, 2); using var fp = Theme.Round(new RectangleF(1, 1, Width - 3, Height - 3), 8); g.DrawPath(pen, fp); }
+        if (Focused && ShowFocusCues) { using var pen = new Pen(Theme.Accent, 2); using var fp = Theme.Round(new RectangleF(1, 1, Width - 3, Height - 3), 6); g.DrawPath(pen, fp); }
     }
 }
 
@@ -147,13 +150,22 @@ public class Slider : Control
     }
     protected override void OnPaint(PaintEventArgs e)
     {
+        // Medidor de LED: segmentos verdes, luego ámbar y al final rojos, con una perilla de fader en el valor actual.
         var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias;
         float cy = Height / 2f, x0 = 9, x1 = Width - 9, tx = x0 + (x1 - x0) * val / 100f;
-        using (var p = Theme.Round(new RectangleF(x0, cy - 2, x1 - x0, 4), 2)) using (var b = new SolidBrush(Theme.Edge)) g.FillPath(b, p);
-        if (tx > x0) using (var p = Theme.Round(new RectangleF(x0, cy - 2, tx - x0, 4), 2)) using (var b = new SolidBrush(Dim ? Theme.Muted : Theme.Accent)) g.FillPath(b, p);
-        float r = drag || hover ? 8 : 7;
-        using (var b = new SolidBrush(Dim ? Theme.Muted : Theme.Accent)) g.FillEllipse(b, tx - r, cy - r, r * 2, r * 2);
-        if (Focused && ShowFocusCues) { using var pen = new Pen(Theme.Text, 1.5f); g.DrawEllipse(pen, tx - r - 2, cy - r - 2, r * 2 + 4, r * 2 + 4); }
+        const float segW = 4, pitch = 6, segH = 12;
+        int count = Math.Max(8, (int)((x1 - x0 + (pitch - segW)) / pitch));
+        for (int i = 0; i < count; i++)
+        {
+            float frac = (i + 1f) / count, sx = x0 + i * pitch;
+            bool lit = frac * 100 <= val + 0.01f;
+            var c = !lit ? Theme.Edge : Dim ? Theme.Muted : frac <= .68f ? Theme.Good : frac <= .88f ? Theme.Accent : Theme.Bad;
+            using var p = Theme.Round(new RectangleF(sx, cy - segH / 2f, segW, segH), 1.2f); using var b = new SolidBrush(c); g.FillPath(b, p);
+        }
+        float cw = drag || hover ? 8 : 7, ch = 22;
+        using (var p = Theme.Round(new RectangleF(tx - cw / 2f, cy - ch / 2f, cw, ch), 2)) using (var b = new SolidBrush(Dim ? Theme.Muted : Theme.Text)) using (var pen = new Pen(Theme.Bg, 1.5f)) { g.FillPath(b, p); g.DrawPath(pen, p); }
+        using (var pen = new Pen(Theme.Bg, 1.5f)) g.DrawLine(pen, tx - cw / 2f + 1.5f, cy, tx + cw / 2f - 1.5f, cy);
+        if (Focused && ShowFocusCues) { using var pen = new Pen(Theme.Accent, 1.5f); using var fp = Theme.Round(new RectangleF(tx - cw / 2f - 2.5f, cy - ch / 2f - 2.5f, cw + 5, ch + 5), 3); g.DrawPath(pen, fp); }
     }
 }
 
@@ -177,7 +189,7 @@ public class Field : RoundPanel
     public readonly TextBox Box;
     public Field(string placeholder, int width)
     {
-        Radius = 8; Fill = BackColor = Theme.FieldBg; Width = width; Height = 36;
+        Radius = 6; Fill = BackColor = Theme.FieldBg; Width = width; Height = 36;
         Box = new TextBox { BorderStyle = BorderStyle.None, BackColor = Theme.FieldBg, ForeColor = Theme.Text, PlaceholderText = placeholder,
             Font = Theme.F(10), Left = 12, Top = 9, Width = width - 24, Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top };
         Controls.Add(Box);

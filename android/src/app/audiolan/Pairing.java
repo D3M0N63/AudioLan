@@ -43,7 +43,8 @@ final class Pairing {
         }, (host, err) -> {
             if (host != null) { Ui.toast(a, "Vinculado con " + host); return; }
             if (err instanceof Net.HttpError && ((Net.HttpError) err).code == 401) Ui.toast(a, "La PC rechazó el código: puede que su token haya cambiado. Vuelve a abrir el QR en esa PC.");
-            else Ui.toast(a, "No se pudo conectar con " + l.name + " (" + String.join(", ", l.hosts) + "). El celular y la PC deben estar en la misma red Wi-Fi y el cortafuegos de la PC permitir 5055/tcp.");
+            else Ui.toast(a, "No se pudo conectar con " + l.name + " (" + String.join(", ", l.hosts) + "): " + (err == null ? "sin respuesta" : err.getClass().getSimpleName() + (err.getMessage() == null ? "" : " · " + err.getMessage()))
+                    + ". El celular y la PC deben estar en la misma red Wi-Fi y el cortafuegos de la PC permitir 5055/tcp.");
         });
     }
 }

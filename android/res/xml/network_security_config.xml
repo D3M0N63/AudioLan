@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AudioLan habla con las PCs de la red local por HTTP (http://IP:5055): Android 9 en adelante lo bloquea salvo que se permita aquí.
+     Las descargas de actualizaciones van por HTTPS a GitHub y no cambian. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

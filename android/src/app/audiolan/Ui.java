@@ -13,10 +13,10 @@ import android.view.ViewGroup;
 import android.view.Window;
 import android.widget.*;
 
-// Piezas de interfaz con el mismo estilo oscuro y naranja de la versión de escritorio.
+// Piezas de interfaz con la misma paleta de «rack de estudio» de la versión de escritorio.
 final class Ui {
-    static final int BG = Color.parseColor("#14161A"), CARD = Color.parseColor("#1C1F25"), EDGE = Color.parseColor("#2A2E36"), FIELD = Color.parseColor("#15171C"),
-            TEXT = Color.parseColor("#E8EAED"), MUTED = Color.parseColor("#9AA0A9"), ACCENT = Color.parseColor("#F5A53A"), GOOD = Color.parseColor("#3DBA7E"),
+    static final int BG = Color.parseColor("#0E1215"), CARD = Color.parseColor("#151B1F"), EDGE = Color.parseColor("#252E34"), FIELD = Color.parseColor("#0B0F12"),
+            TEXT = Color.parseColor("#E4E9EB"), MUTED = Color.parseColor("#93A1A9"), ACCENT = Color.parseColor("#F5A53A"), GOOD = Color.parseColor("#5CC98B"),
             BAD = Color.parseColor("#F26D6D"), ON = Color.parseColor("#1B1206");
 
     static int dp(Context c, float v) { return Math.round(v * c.getResources().getDisplayMetrics().density); }

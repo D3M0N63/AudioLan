@@ -470,7 +470,7 @@ public class ConsentForm : Form
         TopMost = true; StartPosition = FormStartPosition.CenterScreen; ClientSize = new Size(460, 210);
         BackColor = Theme.Bg; ForeColor = Theme.Text; Font = Theme.F(9.5f);
         var card = new RoundPanel { Left = 16, Top = 16, Width = 428, Height = 178 };
-        var title = Theme.Lbl("Control remoto", Theme.F(8, FontStyle.Bold), Theme.Muted, card.Fill, 20, 16, 300, 16); title.Text = title.Text.ToUpper();
+        var title = Theme.Lbl("Control remoto", Theme.F(8, FontStyle.Bold), Theme.Muted, card.Fill, 20, 16, 300, 16); 
         var msg = Theme.Lbl($"{viewer} quiere ver y controlar esta PC.", Theme.F(12, FontStyle.Bold), Theme.Text, card.Fill, 20, 40, 390, 52);
         count = Theme.Lbl("", Theme.F(9), Theme.Muted, card.Fill, 20, 96, 390, 18);
         var allow = new TextButton("Permitir", 180, true) { Left = 20, Top = 128 };
