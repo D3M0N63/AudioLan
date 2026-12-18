@@ -30,9 +30,9 @@ public class SettingsWindow : Window
     readonly ApiClient api;
     string latency = "normal"; double gain = 1.0; bool muteSource = true;
     readonly Dictionary<string, Button> latBtns = new(), gainBtns = new(), muteBtns = new(), autoBtns = new();
-    bool unattended; Dictionary<string, string> keys = new();
+    bool unattended, hideBanner; Dictionary<string, string> keys = new();
     readonly Dictionary<string, Button> tabBtns = new();
-    readonly Dictionary<string, Button> unBtns = new(), keyBtns = new();
+    readonly Dictionary<string, Button> unBtns = new(), bnBtns = new(), keyBtns = new();
     string? capturing;
     readonly TextBlock latHint = T.Label("", 12, FontWeight.Normal, T.Muted);
 
@@ -80,6 +80,9 @@ public class SettingsWindow : Window
             T.Label("Aceptar control sin preguntar", 14, FontWeight.Bold),
             Seg(unBtns, new[] { ("1", "Sí"), ("0", "No") }, v => { unattended = v == "1"; SaveRemote(); Paint(); }),
             Note(X11Note()),
+            T.Label("Mostrar aviso «está controlando esta PC»", 14, FontWeight.Bold),
+            Seg(bnBtns, new[] { ("1", "Sí"), ("0", "No") }, v => { hideBanner = v == "0"; SaveRemote(); Paint(); }),
+            Note("La barra roja con el botón «Detener» que sale en esta PC mientras alguien la controla. Si la ocultas, quien esté delante no se entera de que la controlan."),
         } });
 
         var keyRows = new StackPanel { Spacing = 6 };
@@ -157,7 +160,7 @@ public class SettingsWindow : Window
         Opened += async (_, _) =>
         {
             var s = await api.GetSettingsAsync();
-            if (s is not null) { latency = s.Latency; gain = s.Gain; muteSource = s.MuteSource; unattended = s.Unattended == true; keys = s.Keys is null ? new() : new(s.Keys); }
+            if (s is not null) { latency = s.Latency; gain = s.Gain; muteSource = s.MuteSource; unattended = s.Unattended == true; hideBanner = s.HideBanner == true; keys = s.Keys is null ? new() : new(s.Keys); }
             Paint();
         };
         Paint();
@@ -181,6 +184,7 @@ public class SettingsWindow : Window
         foreach (var (k, b) in muteBtns) T.SegStyle(b, (k == "1") == muteSource);
         foreach (var (k, b) in autoBtns) T.SegStyle(b, (k == "1") == Autostart.Enabled);
         foreach (var (k, b) in unBtns) T.SegStyle(b, (k == "1") == unattended);
+        foreach (var (k, b) in bnBtns) T.SegStyle(b, (k == "1") == !hideBanner);
         foreach (var (id, def, _) in HotkeyService.Defs)
         {
             var combo = keys.TryGetValue(id, out var c) && !string.IsNullOrWhiteSpace(c) ? c : def;
@@ -193,7 +197,7 @@ public class SettingsWindow : Window
 
     static string X11Note() => "Si está en «No», cada petición de control pide permiso en esta PC. En «Sí» se acepta sola con la sesión visible: útil para un equipo sin teclado ni monitor, pero cualquiera con el token podría controlarla.";
 
-    void SaveRemote() => _ = api.SetSettingsAsync(new AudioSettings(latency, gain, muteSource, null, unattended));
+    void SaveRemote() => _ = api.SetSettingsAsync(new AudioSettings(latency, gain, muteSource, null, unattended, null, hideBanner));
     void SaveKeys() { _ = api.SetSettingsAsync(new AudioSettings(latency, gain, muteSource, new Dictionary<string, string>(keys))); capturing = null; Paint(); _ = Task.Delay(500).ContinueWith(_ => Avalonia.Threading.Dispatcher.UIThread.Post(Paint)); }
 
     void OnCaptureKey(object? sender, Avalonia.Input.KeyEventArgs e)

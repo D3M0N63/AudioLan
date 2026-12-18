@@ -286,7 +286,7 @@ public class DesktopServer : BackgroundService
             await Write(ns, $"DESK-OK {r0.W} {r0.H}\n");
             ScreenGrab.Send(ns, 4, Encoding.UTF8.GetBytes(target.Describe()));
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            banner = UiBridge.ShowBanner?.Invoke(viewer, () => cts.Cancel());
+            if (SettingsStore.Current.HideBanner != true) banner = UiBridge.ShowBanner?.Invoke(viewer, () => cts.Cancel());       // el aviso se puede ocultar en Ajustes
 
             var clip = new HostClipboard();
             var stream = Task.Run(() => ScreenGrab.StreamLoop(ns, target, cts.Token));

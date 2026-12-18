@@ -29,7 +29,7 @@ import java.util.Set;
 // Visor del escritorio de otra PC: mismo protocolo que la versión de escritorio (puerto 5059).
 public class DesktopActivity extends Activity {
     private RemoteView view; private TextView status, notice; private LinearLayout bar, keys;
-    private Button monBtn, kbBtn, fullBtn; private Store.Peer peer; private Socket sock; private OutputStream out; private volatile boolean live, closed;
+    private Button monBtn, kbBtn; private Store.Peer peer; private Socket sock; private OutputStream out; private volatile boolean live, closed;
     private final Object sendLock = new Object(), frameLock = new Object(); private Bitmap back;
     private final Handler ui = new Handler(Looper.getMainLooper()); private long barShown;
     private final List<int[]> mons = new ArrayList<>(); private int monCur; private String lastClip; private boolean full;
@@ -48,10 +48,10 @@ public class DesktopActivity extends Activity {
         FrameLayout.LayoutParams np = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL); np.setMargins(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 80)); root.addView(notice, np);
 
         bar = Ui.row(this); bar.setBackground(Ui.round(Ui.CARD, Ui.EDGE, 14, this)); bar.setPadding(Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6)); bar.setVisibility(View.GONE);
-        monBtn = Ui.button(this, "Monitor ▾", false); monBtn.setVisibility(View.GONE); kbBtn = Ui.button(this, "Teclado", false); fullBtn = Ui.button(this, "Pantalla completa", false); Button close = Ui.button(this, "Cerrar", false);
-        for (Button x : new Button[]{monBtn, kbBtn, fullBtn, close}) bar.addView(x, Ui.lp(this, -2, -2, 3, 0, 3, 0));
+        monBtn = Ui.button(this, "Monitor ▾", false); monBtn.setVisibility(View.GONE); kbBtn = Ui.button(this, "Teclado", false); Button close = Ui.button(this, "Cerrar", false);
+        for (Button x : new Button[]{monBtn, kbBtn, close}) bar.addView(x, Ui.lp(this, -2, -2, 3, 0, 3, 0));
         FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL); bp.topMargin = Ui.dp(this, 10); root.addView(bar, bp);
-        monBtn.setOnClickListener(v -> monitorMenu()); kbBtn.setOnClickListener(v -> toggleKeyboard()); fullBtn.setOnClickListener(v -> toggleFull()); close.setOnClickListener(v -> finish());
+        monBtn.setOnClickListener(v -> monitorMenu()); kbBtn.setOnClickListener(v -> toggleKeyboard()); close.setOnClickListener(v -> finish());
 
         keys = Ui.row(this); keys.setBackground(Ui.round(Ui.CARD, Ui.EDGE, 12, this)); keys.setPadding(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4)); keys.setVisibility(View.GONE);
         HorizontalScrollView hs = new HorizontalScrollView(this); hs.setHorizontalScrollBarEnabled(false); hs.addView(keys);
@@ -203,7 +203,7 @@ public class DesktopActivity extends Activity {
 
     private void toggleFull() {
         full = !full; setRequestedOrientation(full ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
-        fullBtn.setText(full ? "Salir de pantalla completa" : "Pantalla completa"); showBar();
+        showBar();
     }
 
     void showBar() { bar.setVisibility(View.VISIBLE); barShown = System.currentTimeMillis(); }
@@ -277,7 +277,9 @@ public class DesktopActivity extends Activity {
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN: sx = e.getX(); sy = e.getY(); downAt = e.getEventTime(); dragging = false; consumed = false; twoFingers = false; postDelayed(longPress, 550); break;
                 case MotionEvent.ACTION_POINTER_DOWN:
-                    removeCallbacks(longPress); if (dragging) { button(0, false); dragging = false; } twoFingers = true; consumed = true; lastY = (e.getY(0) + e.getY(1)) / 2; scrollAcc = 0; break;
+                    removeCallbacks(longPress); if (dragging) { button(0, false); dragging = false; } twoFingers = true; consumed = true; lastY = (e.getY(0) + e.getY(1)) / 2; scrollAcc = 0;
+                    if (e.getPointerCount() == 3) toggleFull();      // tres dedos: pantalla completa
+                    break;
                 case MotionEvent.ACTION_MOVE:
                     if (e.getPointerCount() >= 2) {
                         float y = (e.getY(0) + e.getY(1)) / 2; scrollAcc += y - lastY; lastY = y;

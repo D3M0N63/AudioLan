@@ -16,8 +16,8 @@ public class SettingsForm : Form
     string? capturingId;
     readonly TextButton[] muteBtns;
     bool muteSource = true;
-    bool unattended;
-    readonly TextButton[] unBtns = new TextButton[2];
+    bool unattended, hideBanner;
+    readonly TextButton[] unBtns = new TextButton[2], bnBtns = new TextButton[2];
     string latency = "normal"; double gain = 1.0;
     static readonly string[] LatKeys = { "low", "normal", "stable" };
     static readonly double[] GainVals = { 1.0, 1.5, 2.0 };
@@ -33,7 +33,7 @@ public class SettingsForm : Form
         this.api = api;
         Icon = AppIcon.Window; Text = "Ajustes";
         FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; MinimizeBox = false; ShowInTaskbar = false;
-        StartPosition = FormStartPosition.CenterParent; ClientSize = new Size(480, 580);
+        StartPosition = FormStartPosition.CenterParent; ClientSize = new Size(480, 690);
         BackColor = Theme.Bg; ForeColor = Theme.Text; Font = Theme.F(9.5f);
 
         var sec = Theme.Lbl("ACTUALIZACIONES", Theme.F(8, FontStyle.Bold), Theme.Muted, Theme.Bg, 20, 6, 300, 18);
@@ -101,7 +101,7 @@ public class SettingsForm : Form
         RefreshHotkeyRows();
 
         var sec4 = Theme.Lbl("CONTROL REMOTO", Theme.F(8, FontStyle.Bold), Theme.Muted, Theme.Bg, 20, 6, 300, 18);
-        var card4 = new RoundPanel { Left = 20, Top = sec4.Top + 26, Width = 420, Height = 150 };
+        var card4 = new RoundPanel { Left = 20, Top = sec4.Top + 26, Width = 420, Height = 280 };
         var t4 = Theme.Lbl("Aceptar control sin preguntar", Theme.F(10.5f, FontStyle.Bold), Theme.Text, card4.Fill, 20, 16, 300, 22);
         var unNames = new[] { "Sí", "No" };
         for (int i = 0; i < 2; i++)
@@ -113,6 +113,17 @@ public class SettingsForm : Form
         }
         var unHint = Theme.Lbl("Pensado para una PC sin monitor o sin nadie delante: quien tenga su token puede ver y controlar esta PC sin aviso. Con «No», aparece una petición que hay que aceptar.", Theme.F(9), Theme.Muted, card4.Fill, 20, 86, 380, 52);
         card4.Controls.AddRange(new Control[] { t4, unHint });
+        var t5 = Theme.Lbl("Mostrar aviso «está controlando esta PC»", Theme.F(10.5f, FontStyle.Bold), Theme.Text, card4.Fill, 20, 150, 380, 22);
+        var bnNames = new[] { "Sí", "No" };
+        for (int i = 0; i < 2; i++)
+        {
+            bool val = i == 0;
+            bnBtns[i] = new TextButton(bnNames[i], 120) { Left = 20 + i * 128, Top = 178 };
+            bnBtns[i].Click += async (_, _) => { hideBanner = !val; ShowSelection(); await Save(); };
+            card4.Controls.Add(bnBtns[i]);
+        }
+        var bnHint = Theme.Lbl("La barra roja con el botón «Detener» que sale en esta PC mientras alguien la controla. Si la ocultas, quien esté delante no se entera de que la controlan.", Theme.F(9), Theme.Muted, card4.Fill, 20, 220, 380, 52);
+        card4.Controls.AddRange(new Control[] { t5, bnHint });
 
         var sec5 = Theme.Lbl("ESTE EQUIPO", Theme.F(8, FontStyle.Bold), Theme.Muted, Theme.Bg, 20, 6, 300, 18);
         var card5 = new RoundPanel { Left = 20, Top = 32, Width = 420, Height = 232 };
@@ -180,7 +191,7 @@ public class SettingsForm : Form
         Shown += async (_, _) =>
         {
             var cur = await api.GetSettingsAsync();
-            if (cur is not null) { latency = cur.Latency; gain = cur.Gain; muteSource = cur.MuteSource; unattended = cur.Unattended == true; ShowSelection(); }
+            if (cur is not null) { latency = cur.Latency; gain = cur.Gain; muteSource = cur.MuteSource; unattended = cur.Unattended == true; hideBanner = cur.HideBanner == true; ShowSelection(); }
         };
         CancelButton = null;
     }
@@ -279,11 +290,12 @@ public class SettingsForm : Form
             gainBtns[i].Primary = Math.Abs(GainVals[i] - gain) < 0.01; gainBtns[i].Invalidate();
         }
         unBtns[0].Primary = unattended; unBtns[1].Primary = !unattended; unBtns[0].Invalidate(); unBtns[1].Invalidate();
+        bnBtns[0].Primary = !hideBanner; bnBtns[1].Primary = hideBanner; bnBtns[0].Invalidate(); bnBtns[1].Invalidate();
         muteBtns[0].Primary = muteSource; muteBtns[1].Primary = !muteSource; muteBtns[0].Invalidate(); muteBtns[1].Invalidate();
         latHint.Text = LatHints[Math.Max(0, Array.IndexOf(LatKeys, latency))];
     }
 
-    Task Save() => api.SetSettingsAsync(new AudioSettings(latency, gain, muteSource, null, unattended));
+    Task Save() => api.SetSettingsAsync(new AudioSettings(latency, gain, muteSource, null, unattended, null, hideBanner));
 
     protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Theme.DarkTitle(Handle); }
 

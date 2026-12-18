@@ -23,7 +23,7 @@ public class DesktopViewer : Form
     volatile string notice = "";
     bool full; FormBorderStyle prevBorder; FormWindowState prevState; Rectangle prevBounds;
     readonly RoundPanel bar = new() { Width = 360, Height = 52, Visible = false };
-    readonly TextButton fullBtn, closeBtn, monBtn;
+    readonly TextButton closeBtn, monBtn;
     List<Rectangle> monRects = new(); int monPrimary; int monCur;
     ToolStripDropDown? monDrop; MonitorMap? monMap;
     readonly System.Windows.Forms.Timer barTimer = new() { Interval = 300 };
@@ -40,12 +40,10 @@ public class DesktopViewer : Form
         DoubleBuffered = true; KeyPreview = true;
         Text += "  ·  Ctrl+Alt+F: pantalla completa  ·  Ctrl+Alt+1…9: monitor";
         monBtn = new TextButton("Monitor", 170) { Left = 10, Top = 8, Height = 36, Visible = false };
-        fullBtn = new TextButton("Pantalla completa", 200) { Left = 10, Top = 8, Height = 36 };
         closeBtn = new TextButton("Cerrar", 120) { Left = 226, Top = 8, Height = 36 };
         monBtn.Click += (_, _) => OpenMonitorPicker();
-        fullBtn.Click += (_, _) => { ToggleFull(); };
         closeBtn.Click += (_, _) => Close();
-        bar.Controls.AddRange(new Control[] { monBtn, fullBtn, closeBtn });
+        bar.Controls.AddRange(new Control[] { monBtn, closeBtn });
         Controls.Add(bar);
         barTimer.Tick += (_, _) =>
         {
@@ -216,7 +214,6 @@ public class DesktopViewer : Form
     {
         int x = 10;
         if (monBtn.Visible) { monBtn.Left = x; x += monBtn.Width + 8; }
-        fullBtn.Left = x; x += fullBtn.Width + 8;
         closeBtn.Left = x; bar.Width = x + closeBtn.Width + 10;
         bar.Left = (ClientSize.Width - bar.Width) / 2;
     }
@@ -225,7 +222,6 @@ public class DesktopViewer : Form
     void ShowBar()
     {
         LayoutBar(); bar.Top = 10;
-        fullBtn.Text = full ? "Salir de pantalla completa" : "Pantalla completa"; fullBtn.Width = 200; fullBtn.Invalidate();
         bar.Visible = true; bar.BringToFront(); barShownAt = Environment.TickCount64;
     }
 

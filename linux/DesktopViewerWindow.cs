@@ -22,7 +22,7 @@ public class DesktopViewerWindow : Window
     readonly Image view = new() { Stretch = Stretch.Uniform };
     readonly TextBlock status = T.Label("Conectando…", 15, FontWeight.Normal, T.Muted);
     readonly TextBlock noticeText = T.Label("", 13.5);
-    readonly Border noticeBox, bar; readonly Button monBtn, fullBtn;
+    readonly Border noticeBox, bar; readonly Button monBtn;
     readonly HashSet<int> held = new(); readonly bool[] buttons = new bool[3];
     SKBitmap? back; WriteableBitmap? shown; NetworkStream? ns;
     volatile bool live, dirty;
@@ -39,12 +39,11 @@ public class DesktopViewerWindow : Window
         Width = 1100; Height = 680; MinWidth = 480; MinHeight = 320; Background = Brushes.Black; WindowStartupLocation = WindowStartupLocation.CenterScreen;
 
         monBtn = T.Btn("Monitor ▾", false, 36); monBtn.IsVisible = false; monBtn.Margin = new Thickness(0, 0, 8, 0);
-        fullBtn = T.Btn("Pantalla completa", false, 36); fullBtn.Margin = new Thickness(0, 0, 8, 0);
         var close = T.Btn("Cerrar", false, 36);
-        monBtn.Click += (_, _) => OpenMonitorMenu(); fullBtn.Click += (_, _) => ToggleFull(); close.Click += (_, _) => Close();
+        monBtn.Click += (_, _) => OpenMonitorMenu(); close.Click += (_, _) => Close();
         bar = new Border { Background = T.Card, BorderBrush = T.Edge, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(8), IsVisible = false,
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 10, 0, 0),
-            Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { monBtn, fullBtn, close } } };
+            Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { monBtn, close } } };
         noticeText.TextWrapping = TextWrapping.Wrap; noticeText.TextTrimming = TextTrimming.None;
         noticeBox = new Border { Background = T.Card, BorderBrush = T.Accent, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(12), Padding = new Thickness(18, 12), IsVisible = false,
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(24, 0, 24, 24), MaxWidth = 720, Child = noticeText };
@@ -295,7 +294,7 @@ public class DesktopViewerWindow : Window
         monBtn.Content = idx >= mons.Count ? "Todos los monitores ▾" : $"Monitor {idx + 1} ▾"; ShowBar();
     }
 
-    void ShowBar() { fullBtn.Content = WindowState == WindowState.FullScreen ? "Salir de pantalla completa" : "Pantalla completa"; bar.IsVisible = true; barShownAt = Environment.TickCount64; }
+    void ShowBar() { bar.IsVisible = true; barShownAt = Environment.TickCount64; }
 
     void ToggleFull()
     {

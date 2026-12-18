@@ -73,7 +73,7 @@ Hay una versión nativa para Linux (Debian 12 o más nuevo, Ubuntu y derivados, 
 </p>
 
 ```bash
-sudo apt install ./audiolan_1.19.0_amd64.deb      # instala también pulseaudio-utils, playerctl, xclip y xrandr
+sudo apt install ./audiolan_1.20.0_amd64.deb      # instala también pulseaudio-utils, playerctl, xclip y xrandr
 audiolan                                         # o búscalo en el menú de aplicaciones
 ```
 
@@ -97,7 +97,7 @@ Compilar el paquete (desde Windows o Linux, con el SDK de .NET 8):
 ```bash
 cd linux
 dotnet publish -c Release -r linux-x64 --self-contained -p:DebugType=none -o publish
-python3 build-deb.py publish audiolan_1.19.0_amd64.deb
+python3 build-deb.py publish audiolan_1.20.0_amd64.deb
 audiolan --selftest      # comprueba los lectores de pactl y playerctl
 ```
 
@@ -116,7 +116,7 @@ Al conectar, la PC controlada muestra una petición que hay que aceptar (se rech
 
 | Atajo en el visor | Acción |
 |---|---|
-| `Ctrl+Alt+F` | Pantalla completa |
+| `Ctrl+Alt+F` | Pantalla completa (en el visor de escritorio remoto; en Android, toca con tres dedos) |
 | `Ctrl+Alt+1…9` | Elegir monitor |
 
 ### Atajos globales por defecto
@@ -146,7 +146,7 @@ Se pueden cambiar en **Ajustes → Atajos**.
 | Audio | Latencia (Baja, Normal o Estable), ganancia y silenciar el equipo de origen |
 | Atajos | Atajos globales |
 | Equipos | Token propio e instalación en este equipo |
-| Remoto | Aceptar control sin preguntar y control de ventanas de administrador |
+| Remoto | Aceptar control sin preguntar, mostrar u ocultar el aviso de control y control de ventanas de administrador |
 
 ## Cómo funciona
 
@@ -215,7 +215,7 @@ Para compilarla: `python android/build.py` (usa el SDK de Android y el JDK de An
 AudioLan está pensado para **redes locales de confianza**.
 
 - **Token.** Cada PC genera uno aleatorio (`%APPDATA%\AudioLan\token.txt`) que se exige para cualquier acción. Quien lo tenga puede controlar el volumen y la música de esa PC e incluso actualizarla: trátalo como una contraseña.
-- **Control de escritorio.** Exige confirmación en la PC controlada y muestra un aviso mientras dura. *Aceptar control sin preguntar* existe para PCs sin nadie delante; no lo actives en otras.
+- **Control de escritorio.** Exige confirmación en la PC controlada y muestra un aviso mientras dura (se puede ocultar en Ajustes; entonces quien esté delante no se entera). *Aceptar control sin preguntar* existe para PCs sin nadie delante; no lo actives en otras.
 - **Ventanas de administrador.** Quien pueda controlar esa PC podrá aceptar avisos de UAC. Hay que reactivar el componente después de cada actualización, porque solo acepta la misma versión exacta.
 - **Actualizaciones.** La descarga de GitHub solo se acepta de este repositorio y si la suma SHA-256 coincide. Quien pueda publicar una release puede ejecutar código en las PCs que se actualicen: protege la cuenta del repositorio con verificación en dos pasos.
 - **Sin cifrado.** El tráfico no va cifrado. No expongas los puertos a internet.

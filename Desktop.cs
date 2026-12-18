@@ -85,7 +85,8 @@ public class DesktopServer : BackgroundService
             await Write(ns, $"DESK-OK {w} {h}\n");
             if (target is not null) ScreenGrab.Send(ns, 4, Encoding.UTF8.GetBytes(target.Describe()));
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            banner = Tray.Ui(() => { var b = new ControlBanner(viewer, () => cts.Cancel()); b.Show(); return b; });
+            if (SettingsStore.Current.HideBanner != true)       // el aviso se puede ocultar en Ajustes
+                banner = Tray.Ui(() => { var b = new ControlBanner(viewer, () => cts.Cancel()); b.Show(); return b; });
 
             Task stream;
             if (helper.Pipe is { } pipe) stream = Task.Run(() => HelperClient.Pump(pipe, ns, cts.Token));
