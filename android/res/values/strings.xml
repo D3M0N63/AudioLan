@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accessibility_description">Permite que una PC vinculada toque, deslice y escriba en este celular cuando tú aceptas la solicitud de control remoto de AudioLan. No lee ni guarda lo que hay en pantalla.</string>
+</resources>

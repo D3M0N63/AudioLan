@@ -50,7 +50,7 @@ Es una aplicación nativa (C# / .NET 8): un único `.exe` en Windows y un paquet
 1. Descarga `AudioLan.exe` (Windows) de la [última release](https://github.com/D3M0N63/AudioLan/releases/latest).
 2. Ejecútalo en cada PC. Para ver el asistente de instalación, renómbralo a `Instalar AudioLan.exe` o ejecútalo con `--install`. Se instala solo para tu usuario en `%LOCALAPPDATA%\Programs\AudioLan`.
 3. En cada PC, clic derecho en el icono de la bandeja → **Permitir en el firewall** (pide permiso de administrador una vez).
-4. Vincula las PCs: en la ventana, pega el token del otro equipo (**Copiar mi token** en ese equipo). Si quieres que se vean entre todas, vincúlalas en ambos sentidos.
+4. Vincula las PCs: en la ventana, pega el token del otro equipo (**Copiar mi token** en ese equipo). Si quieres que se vean entre todas, vincúlalas en ambos sentidos. Para un celular no hace falta escribir nada: pulsa el icono de código QR de la cabecera (**Vincular un celular**) y escanéalo con la app de Android.
 
 > El `.exe` no está firmado, así que SmartScreen puede avisar la primera vez. Puedes comprobar la descarga con `AudioLan.exe.sha256`, incluido en cada release.
 
@@ -178,6 +178,25 @@ flowchart LR
 
 **Ventanas de administrador.** Un programa normal no puede ver el escritorio protegido de UAC. El componente opcional se instala una vez, con permiso de administrador, en `Archivos de programa` y corre como sistema mediante una tarea programada. Se comunica con AudioLan por una tubería local restringida al usuario de la sesión y solo atiende a un cliente con el mismo contenido que él.
 
+## AudioLan para Android
+
+Una app de Android (10 o posterior) con las mismas funciones que la de escritorio, salvo los atajos globales de teclado (no existen en Android):
+
+- **Compartir el audio del celular** con tus PCs: YouTube, TikTok, Facebook, música... lo que suene en el celular se escucha en la PC que elijas.
+- **Panel de PCs**: volumen, silencio, música (anterior / pausa / siguiente), volumen por aplicación y descubrimiento y vinculación de equipos.
+- **Escuchar el audio de las PCs** en el celular (o auriculares conectados a él), con latencia, potenciación de volumen y «usar como servidor de audio».
+- **Escritorio remoto**: ver y controlar una PC con toques, arrastre, clic derecho con pulsación larga, dos dedos para desplazar, teclado, portapapeles, elegir monitor y pantalla completa.
+- **Ser controlado**: una PC puede ver la pantalla del celular (con tu permiso en una notificación); para que también pueda tocar y escribir hay que activar el servicio de accesibilidad de AudioLan.
+- **Vincular con QR**: escanea el código que muestran Windows y Debian (cámara, sin teclear nada).
+- **Actualizaciones** desde GitHub con comprobación SHA-256.
+
+1. Descarga `AudioLan.apk` de la última [release](https://github.com/D3M0N63/AudioLan/releases/latest) e instálalo (hay que permitir «instalar apps desconocidas»).
+2. Abre la app y toca **Compartir audio**; Android pide permiso para capturar la pantalla y el audio (queda fijado en «pantalla completa»).
+3. Para ver y controlar una PC desde el celular, en la PC pulsa el icono de código QR (**Vincular un celular**) y en la app toca **Escanear QR de una PC**: queda vinculada sin escribir dirección ni token. También funciona con la cámara del sistema (el QR es un enlace `audiolan://pair?...`) o a mano con la dirección y el token.
+4. Para escuchar el audio del celular en una PC, vincula el celular en esa PC (aparece en «Equipos encontrados» o con su dirección y token) y pulsa **Escuchar su audio aquí**.
+
+Limitaciones: algunas apps impiden que se capture su audio (por ejemplo las de streaming con DRM) y seguirán sonando solo en el celular. El celular y la PC deben estar en la misma red Wi-Fi. Para compilarla: `python android/build.py` (usa el SDK de Android y el JDK de Android Studio; no necesita Gradle; descarga y verifica la librería zxing del lector de QR la primera vez). El código QR contiene el token de la PC: no lo compartas.
+
 ## Seguridad
 
 AudioLan está pensado para **redes locales de confianza**.
@@ -219,6 +238,8 @@ El resultado es un único `dist\AudioLan.exe`.
 | `Hotkeys.cs`, `HotkeyCombo.cs` | Atajos globales |
 | `Installer.cs`, `Update.cs` | Instalación y actualizaciones |
 | `Peers.cs`, `Settings.cs`, `ApiClient.cs` | Equipos vinculados, ajustes y cliente local (compartidos con Linux) |
+| `PairQr.cs`, `PairForm.cs` | Código QR de vinculación para celulares (`linux/PairWindow.cs` en Debian) |
+| `android/` | App de Android (Java, sin Gradle): panel, audio en ambos sentidos, escritorio remoto y actualizaciones (`build.py` compila la APK) |
 | `linux/` | Versión para Debian: agente, audio con PulseAudio/PipeWire, escritorio remoto y atajos con X11, interfaz Avalonia y `build-deb.py` |
 
 ## Licencia

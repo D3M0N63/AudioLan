@@ -7,7 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>AudioLan</RootNamespace>
     <AssemblyName>audiolan</AssemblyName>
-    <Version>1.16.0</Version>
+    <Version>1.17.0</Version>
     <InvariantGlobalization>true</InvariantGlobalization>
     <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
@@ -19,10 +19,12 @@
     <Compile Include="..\Settings.cs" Link="Shared\Settings.cs" />
     <Compile Include="..\Update.cs" Link="Shared\Update.cs" />
     <Compile Include="..\ApiClient.cs" Link="Shared\ApiClient.cs" />
+    <Compile Include="..\PairQr.cs" Link="Shared\PairQr.cs" />
     <AvaloniaResource Include="Assets\icon.png" />
     <PackageReference Include="Avalonia" Version="11.2.3" />
     <PackageReference Include="Avalonia.Desktop" Version="11.2.3" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.2.3" />
     <PackageReference Include="Avalonia.Fonts.Inter" Version="11.2.3" />
+    <PackageReference Include="Net.Codecrete.QrCodeGenerator" Version="2.0.5" />
   </ItemGroup>
 </Project>

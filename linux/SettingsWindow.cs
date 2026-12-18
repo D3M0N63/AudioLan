@@ -66,11 +66,13 @@ public class SettingsWindow : Window
         var tokenBox = T.Input(""); tokenBox.Text = UiBridge.Token; tokenBox.IsReadOnly = true; tokenBox.FontFamily = new FontFamily("monospace");
         var copy = T.Btn("Copiar token", false, 38);
         copy.Click += async (_, _) => { await (GetTopLevel(this)?.Clipboard?.SetTextAsync(UiBridge.Token) ?? Task.CompletedTask); copy.Content = "Copiado ✓"; await Task.Delay(1500); copy.Content = "Copiar token"; };
+        var qrPhone = T.Btn("Vincular un celular (QR)…", false, 38);
+        qrPhone.Click += async (_, _) => await new PairWindow().ShowDialog(this);
         var me = T.CardBox(new StackPanel { Spacing = 8, Children =
         {
             T.Label(Environment.MachineName, 15, FontWeight.Bold),
             Note($"AudioLan {AppInfo.Version.ToString(3)} para Linux · puerto 5055. Pega este token en los otros equipos para vincularlos."),
-            tokenBox, copy
+            tokenBox, copy, qrPhone
         } });
 
         var remote = T.CardBox(new StackPanel { Spacing = 6, Children =

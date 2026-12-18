@@ -239,8 +239,11 @@ public class MainForm : Form
         copy.Left = head.Width - 140; copy.Anchor = AnchorStyles.Top | AnchorStyles.Right;
         copy.Click += (_, _) => { Clipboard.SetText(token); copy.Text = "Copiado"; var t = new System.Windows.Forms.Timer { Interval = 1500 }; t.Tick += (_, _) => { copy.Text = "Copiar mi token"; t.Dispose(); }; t.Start(); };
         var gear = new IconButton(36) { Glyph = "\uE713", GlyphSize = 13, Top = 9, Left = head.Width - 140 - 44, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+        var qrBtn = new IconButton(36) { Glyph = "\uED14", GlyphSize = 13, Top = 9, Left = head.Width - 140 - 88, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+        qrBtn.Click += (_, _) => { using var f = new PairForm(token, api.Port); f.ShowDialog(this); };
+        new ToolTip().SetToolTip(qrBtn, "Vincular un celular con un código QR");
         gear.Click += (_, _) => { using var f = new SettingsForm(api); f.ShowDialog(this); };
-        head.Controls.AddRange(new Control[] { logo, h1, summary, gear, copy }); fluid.Add(head);
+        head.Controls.AddRange(new Control[] { logo, h1, summary, qrBtn, gear, copy }); fluid.Add(head);
 
         pairedFlow.Margin = new Padding(0, 10, 0, 0);
         foundEmpty = Theme.Lbl("No se detectó ningún otro equipo. Abre AudioLan en la otra PC y permite el firewall desde su icono de la bandeja.", Theme.F(9.5f), Theme.Muted, Theme.Bg, 0, 0, W, 40);

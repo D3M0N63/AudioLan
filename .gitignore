@@ -7,3 +7,7 @@ dist/
 .vs/
 publish/
 *.deb
+android/build/
+*.keystore
+linux/*.sha256
+android/libs/

@@ -11,8 +11,10 @@ public class ApiClient
     static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
     readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(4) };
 
+    public int Port { get; }
     public ApiClient(int port, string token)
     {
+        Port = port;
         http.BaseAddress = new Uri($"http://127.0.0.1:{port}");
         http.DefaultRequestHeaders.Add("X-Token", token);
     }

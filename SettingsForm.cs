@@ -115,7 +115,7 @@ public class SettingsForm : Form
         card4.Controls.AddRange(new Control[] { t4, unHint });
 
         var sec5 = Theme.Lbl("ESTE EQUIPO", Theme.F(8, FontStyle.Bold), Theme.Muted, Theme.Bg, 20, 6, 300, 18);
-        var card5 = new RoundPanel { Left = 20, Top = 32, Width = 420, Height = 190 };
+        var card5 = new RoundPanel { Left = 20, Top = 32, Width = 420, Height = 232 };
         var pcName = Theme.Lbl(Environment.MachineName, Theme.F(12, FontStyle.Bold), Theme.Text, card5.Fill, 20, 16, 380, 24);
         var pcInfo = Theme.Lbl("Para vincular otro equipo con este, copia su token y pégalo allí. Si tienes varias PCs, vincúlalas una sola vez en cada sentido.", Theme.F(9), Theme.Muted, card5.Fill, 20, 46, 380, 40);
         var copyTok = new TextButton("Copiar token de esta PC", 220) { Left = 20, Top = 100 };
@@ -125,9 +125,14 @@ public class SettingsForm : Form
             catch { copyTok.Text = "No se pudo copiar"; }
             copyTok.Invalidate();
         };
-        var installBtn = new TextButton(Installer.IsInstalledCopy ? "Instalado en este equipo" : "Instalar en este equipo…", 220) { Left = 20, Top = 140, Enabled = Installer.CanOffer };
+        var qrBtn = new TextButton("Vincular un celular (QR)…", 220) { Left = 20, Top = 140 };
+        qrBtn.Click += (_, _) =>
+        {
+            try { using var f = new PairForm(File.ReadAllText(Path.Combine(Environment.GetEnvironmentVariable("AUDIOLAN_DATA") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AudioLan"), "token.txt")).Trim(), api.Port); f.ShowDialog(this); } catch { }
+        };
+        var installBtn = new TextButton(Installer.IsInstalledCopy ? "Instalado en este equipo" : "Instalar en este equipo…", 220) { Left = 20, Top = 180, Enabled = Installer.CanOffer };
         installBtn.Click += (_, _) => Installer.LaunchFromApp();
-        card5.Controls.AddRange(new Control[] { pcName, pcInfo, copyTok, installBtn });
+        card5.Controls.AddRange(new Control[] { pcName, pcInfo, copyTok, qrBtn, installBtn });
 
         var sec6 = Theme.Lbl("VENTANAS DE ADMINISTRADOR", Theme.F(8, FontStyle.Bold), Theme.Muted, Theme.Bg, 20, card4.Top + card4.Height + 18, 300, 18);
         var card6 = new RoundPanel { Left = 20, Top = sec6.Top + 26, Width = 420, Height = 214 };

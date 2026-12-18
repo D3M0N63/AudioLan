@@ -224,7 +224,10 @@ public class MainWindow : Window
         var tokenBtn = T.Btn("Copiar mi token", false, 38); tokenBtn.Width = 150;
         tokenBtn.Click += async (_, _) => { await (GetTopLevel(this)?.Clipboard?.SetTextAsync(UiBridge.Token) ?? Task.CompletedTask); tokenBtn.Content = "Copiado ✓"; await Task.Delay(1500); tokenBtn.Content = "Copiar mi token"; };
         settingsBtn.Click += async (_, _) => await new SettingsWindow(api).ShowDialog(this);
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center, Children = { settingsBtn, tokenBtn } };
+        var qrBtn = T.IconBtn("M3,3 H9 V9 H3 Z M15,3 H21 V9 H15 Z M3,15 H9 V21 H3 Z M15,15 H17 V17 H15 Z M19,15 H21 M15,19 H17 M19,19 H21 V21", 38, false, true);
+        ToolTip.SetTip(qrBtn, "Vincular un celular con un código QR");
+        qrBtn.Click += async (_, _) => await new PairWindow().ShowDialog(this);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center, Children = { qrBtn, settingsBtn, tokenBtn } };
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(2, 0, 0, 20) };
         Grid.SetColumn(logo, 0); Grid.SetColumn(titles, 1); Grid.SetColumn(buttons, 2);
         head.Children.Add(logo); head.Children.Add(titles); head.Children.Add(buttons);
