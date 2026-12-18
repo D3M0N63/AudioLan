@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
+using Concentus;
+using Concentus.Enums;
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
@@ -11,7 +13,8 @@ namespace AudioLan;
 public record ListenState(string? Host, string State);
 
 // Lado emisor: captura todo lo que suena en esta PC y lo envía a quien se conecte con el token correcto.
-// Formato del flujo: PCM 16 bits, 48000 Hz, estéreo, sin compresión.
+// Formato del flujo: PCM 16 bits, 48000 Hz, estéreo, sin compresión (STREAM1/2). Por Bluetooth (STREAM3) el ancho de banda no alcanza:
+// paquetes Opus de 20 ms, cada uno precedido por su longitud (2 bytes, little-endian).
 public class AudioSender : BackgroundService
 {
     public const int Port = 5058;
@@ -88,9 +91,10 @@ public class AudioSender : BackgroundService
         {
             using var hs = CancellationTokenSource.CreateLinkedTokenSource(ct); hs.CancelAfter(3000);
             var hello = await ReadLine(ns, hs.Token);
-            if (hello is not ("AUDIOLAN-STREAM1" or "AUDIOLAN-STREAM2")) return;
+            if (hello is not ("AUDIOLAN-STREAM1" or "AUDIOLAN-STREAM2" or "AUDIOLAN-STREAM3")) return;
+            bool opus = hello == "AUDIOLAN-STREAM3";
             var given = await ReadLine(ns, hs.Token) ?? "";
-            var wantMute = hello == "AUDIOLAN-STREAM2" && await ReadLine(ns, hs.Token) == "1";
+            var wantMute = hello != "AUDIOLAN-STREAM1" && await ReadLine(ns, hs.Token) == "1";
             if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(given), Encoding.UTF8.GetBytes(token))) return;
             await ns.WriteAsync(Encoding.ASCII.GetBytes("AUDIOLAN-OK\n"), ct);
             if (wantMute) { AcquireMute(); muted = true; }      // esta PC calla mientras otra la escucha; la captura no se ve afectada
@@ -105,6 +109,9 @@ public class AudioSender : BackgroundService
             var pcm = new SampleToWaveProvider16(sp);
             var tmp = new byte[3840];
             var dead = new TaskCompletionSource();
+            IOpusEncoder? enc = null;
+            if (opus) { enc = OpusCodecFactory.CreateEncoder(48000, 2, OpusApplication.OPUS_APPLICATION_AUDIO); enc.Bitrate = 128000; }
+            var frame = new byte[3840]; int fill = 0; var pcmS = new short[1920]; var pkt = new byte[1502];
 
             cap.DataAvailable += (_, e) =>
             {
@@ -112,7 +119,21 @@ public class AudioSender : BackgroundService
                 {
                     buf.AddSamples(e.Buffer, 0, e.BytesRecorded);
                     int n;
-                    while ((n = pcm.Read(tmp, 0, tmp.Length)) > 0) ns.Write(tmp, 0, n);
+                    while ((n = pcm.Read(tmp, 0, tmp.Length)) > 0)
+                    {
+                        if (enc is null) { ns.Write(tmp, 0, n); continue; }
+                        for (int o = 0; o < n;)
+                        {
+                            int take = Math.Min(n - o, frame.Length - fill);
+                            Buffer.BlockCopy(tmp, o, frame, fill, take); fill += take; o += take;
+                            if (fill < frame.Length) continue;
+                            fill = 0;
+                            Buffer.BlockCopy(frame, 0, pcmS, 0, frame.Length);
+                            int len = enc.Encode(pcmS, 960, pkt.AsSpan(2), 1500);
+                            pkt[0] = (byte)len; pkt[1] = (byte)(len >> 8);
+                            ns.Write(pkt, 0, len + 2);
+                        }
+                    }
                 }
                 catch { dead.TrySetResult(); }
             };
@@ -133,7 +154,7 @@ public class AudioReceiver
 {
     class Source
     {
-        public string Host = "", Url = "", Token = "";
+        public string Host = "", Url = "", Token = ""; public string? Bt;
         public CancellationTokenSource Cts = new();
         public volatile string State = "connecting";
         public volatile GainLimiterProvider? Gain;
@@ -146,22 +167,24 @@ public class AudioReceiver
     public List<ListenState> Sources => sources.Values.Select(s => new ListenState(s.Host, s.State)).ToList();
     public bool IsListening(string host) => sources.ContainsKey(host);
 
-    public void Start(string host, string url, string token)
+    // Con 'bt' (equipo vinculado por Bluetooth) el audio llega comprimido (Opus) por el túnel Bluetooth.
+    public void Start(string host, string url, string token, string? bt = null)
     {
         Stop(host);
-        var s = new Source { Host = host, Url = url, Token = token };
+        var s = new Source { Host = host, Url = url, Token = token, Bt = bt };
         sources[host] = s;
-        var ip = new Uri(url).Host;
-        _ = Task.Run(() => Loop(s, ip, token, s.Cts.Token));
+        var ip = bt is null ? new Uri(url).Host : "127.0.0.1";
+        int port = bt is null ? AudioSender.Port : BtTunnel.Ensure(bt, BtTunnel.AudioUuid);
+        _ = Task.Run(() => Loop(s, ip, port, token, bt is not null, s.Cts.Token));
     }
 
     // Reconecta con los ajustes nuevos (p. ej. al cambiar la latencia).
-    public void Restart() { foreach (var s in sources.Values.ToList()) Start(s.Host, s.Url, s.Token); }
+    public void Restart() { foreach (var s in sources.Values.ToList()) Start(s.Host, s.Url, s.Token, s.Bt); }
 
     public void Stop(string host) { if (sources.TryRemove(host, out var s)) s.Cts.Cancel(); }
     public void StopAll() { foreach (var h in sources.Keys.ToList()) Stop(h); }
 
-    async Task Loop(Source src, string ip, string token, CancellationToken ct)
+    async Task Loop(Source src, string ip, int tcpPort, string token, bool opus, CancellationToken ct)
     {
         while (!ct.IsCancellationRequested)
         {
@@ -169,9 +192,9 @@ public class AudioReceiver
             {
                 src.State = "connecting";
                 using var tcp = new TcpClient { NoDelay = true, ReceiveBufferSize = 256 * 1024 };
-                await tcp.ConnectAsync(ip, AudioSender.Port, ct);
+                await tcp.ConnectAsync(ip, tcpPort, ct);
                 var ns = tcp.GetStream();
-                await ns.WriteAsync(Encoding.UTF8.GetBytes($"AUDIOLAN-STREAM2\n{token}\n{(SettingsStore.Current.MuteSource ? "1" : "0")}\n"), ct);
+                await ns.WriteAsync(Encoding.UTF8.GetBytes($"{(opus ? "AUDIOLAN-STREAM3" : "AUDIOLAN-STREAM2")}\n{token}\n{(SettingsStore.Current.MuteSource ? "1" : "0")}\n"), ct);
 
                 var line = new StringBuilder(); var one = new byte[1];
                 while (await ns.ReadAsync(one, ct) > 0 && one[0] != '\n') line.Append((char)one[0]);
@@ -179,6 +202,7 @@ public class AudioReceiver
 
                 var cfg = SettingsStore.Current;
                 var (pre, wasapi, max) = SettingsStore.Profile(cfg.Latency);
+                if (opus) { pre = Math.Max(pre, 150); max = Math.Max(max, 600); }      // Bluetooth entrega a ráfagas: más colchón
                 const int bytesPerMs = 192;                           // 48000 Hz x 2 canales x 16 bits
                 var fmt = new WaveFormat(48000, 16, 2);
                 var buf = new BufferedWaveProvider(fmt) { BufferDuration = TimeSpan.FromMilliseconds(max * 3), DiscardOnBufferOverflow = true, ReadFully = false };
@@ -189,8 +213,22 @@ public class AudioReceiver
                 src.State = "connected";
 
                 var tmp = new byte[16384]; int have = 0;
+                var dec = opus ? OpusCodecFactory.CreateDecoder(48000, 2) : null;
+                var hdr = new byte[2]; var pk = new byte[1502]; var pcmS = new short[1920];
                 while (!ct.IsCancellationRequested)
                 {
+                    if (dec is not null)
+                    {
+                        await DesktopServer.ReadExact(ns, hdr, 2, ct);
+                        int len = hdr[0] | hdr[1] << 8;
+                        if (len is 0 or > 1500) throw new IOException("paquete no válido");
+                        await DesktopServer.ReadExact(ns, pk, len, ct);
+                        int got = dec.Decode(pk.AsSpan(0, len), pcmS, 960, false);
+                        Buffer.BlockCopy(pcmS, 0, tmp, 0, got * 4);
+                        buf.AddSamples(tmp, 0, got * 4);
+                    }
+                    else
+                    {
                     int n = await ns.ReadAsync(tmp.AsMemory(have), ct);
                     if (n == 0) break;
                     have += n;
@@ -199,6 +237,7 @@ public class AudioReceiver
                     {
                         buf.AddSamples(tmp, 0, whole);
                         Buffer.BlockCopy(tmp, whole, tmp, 0, have - whole); have -= whole;
+                    }
                     }
                     // Si el emisor va más rápido que este equipo, recorta el exceso de una vez (raro) en lugar de acumular retraso.
                     if (buf.BufferedBytes > max * bytesPerMs)
@@ -235,7 +274,7 @@ public class AudioServerService : BackgroundService
                 {
                     wasServer = true;
                     var peers = store.All();
-                    foreach (var p in peers) if (!receiver.IsListening(p.Host)) receiver.Start(p.Host, p.Url, p.Token);
+                    foreach (var p in peers) if (!receiver.IsListening(p.Host)) receiver.Start(p.Host, p.Url, p.Token, p.Bt);
                     var names = peers.Select(p => p.Host).ToHashSet(StringComparer.OrdinalIgnoreCase);
                     foreach (var s in receiver.Sources.Where(x => !names.Contains(x.Host ?? ""))) if (s.Host is { } h) receiver.Stop(h);   // equipo desvinculado
                 }

@@ -16,6 +16,7 @@ public static class Shared { public static PeerStore Store = null!; }
 // ---------------------------------------------------------------------------------------------
 // Protocolo (TCP, puerto 5059). El visor abre la conexión y envía tres líneas:
 //   AUDIOLAN-DESK1 \n <token> \n <nombre del visor> \n
+// Por Bluetooth el visor usa AUDIOLAN-DESK2 y añade una cuarta línea (1 = poco ancho de banda: JPEG más comprimido y menos fotogramas).
 // La PC remota responde DESK-OK <ancho> <alto> (tras aceptar el usuario), DESK-DENIED o DESK-BUSY.
 // Después: remota -> visor  [tipo u8][longitud i32][datos]   tipo 1 = fotograma completo (JPEG)
 //                                                            tipo 2 = bloques cambiados (u16 n, n x {u16 x, u16 y, i32 len, JPEG})
@@ -42,14 +43,16 @@ public class DesktopServer : BackgroundService
         using var _c = c;
         c.NoDelay = true; c.SendTimeout = 5000;
         var ns = c.GetStream();
-        string viewer;
+        string viewer; bool low = false;
         try
         {
             using var hs = CancellationTokenSource.CreateLinkedTokenSource(ct); hs.CancelAfter(4000);
-            if (await AudioSender.ReadLine(ns, hs.Token) != "AUDIOLAN-DESK1") return;
+            var hello = await AudioSender.ReadLine(ns, hs.Token);
+            if (hello is not ("AUDIOLAN-DESK1" or "AUDIOLAN-DESK2")) return;
             var given = await AudioSender.ReadLine(ns, hs.Token) ?? "";
             if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(given), Encoding.UTF8.GetBytes(token))) return;
             viewer = Clean(await AudioSender.ReadLine(ns, hs.Token) ?? "");
+            if (hello == "AUDIOLAN-DESK2") low = await AudioSender.ReadLine(ns, hs.Token) == "1";
         }
         catch { return; }
 
@@ -82,7 +85,7 @@ public class DesktopServer : BackgroundService
 
             Task stream;
             if (helper.Pipe is { } pipe) stream = Task.Run(() => HelperClient.Pump(pipe, ns, cts.Token));
-            else stream = Task.Run(() => ScreenGrab.StreamLoop(ns, target!, false, () => HelperAdmin.NoticeText(helper.Why), cts.Token));
+            else stream = Task.Run(() => ScreenGrab.StreamLoop(ns, target!, false, () => HelperAdmin.NoticeText(helper.Why), cts.Token, low));
             var clip = new HostClipboard();
             var input = Task.Run(() => ReadInput(ns, inj, clip, target, helper.Pipe, cts.Token));
             var watch = Task.Run(() => clip.Watch(ns, cts.Token));
@@ -257,7 +260,7 @@ public static class ScreenGrab
         lock (ns) { ns.Write(hdr); ns.Write(payload); }
     }
 
-    public static void StreamLoop(Stream ns, CaptureTarget target, bool privileged, Func<string> noticeText, CancellationToken ct)
+    public static void StreamLoop(Stream ns, CaptureTarget target, bool privileged, Func<string> noticeText, CancellationToken ct, bool low = false)
     {
         SetThreadDpiAwarenessContext(PerMonitorV2);
         const int T = 128;
@@ -324,7 +327,7 @@ public static class ScreenGrab
 
                 if (first || changed.Count > tilesX * tilesY * 0.45)
                 {
-                    Send(ns, 1, Encode(cur, 65)); first = false;
+                    Send(ns, 1, Encode(cur, low ? 40 : 65)); first = false;
                 }
                 else if (changed.Count > 0)
                 {
@@ -333,7 +336,7 @@ public static class ScreenGrab
                     foreach (var r in changed)
                     {
                         using var tile = cur.Clone(r, PixelFormat.Format32bppArgb);
-                        var jpg = Encode(tile, 72);
+                        var jpg = Encode(tile, low ? 45 : 72);
                         bw.Write((ushort)r.X); bw.Write((ushort)r.Y); bw.Write(jpg.Length); bw.Write(jpg);
                     }
                     Send(ns, 2, ms.ToArray());
@@ -342,7 +345,8 @@ public static class ScreenGrab
 
                 if (changed.Count == 0) { Thread.Sleep(15); continue; }
                 int spent = (int)((Stopwatch.GetTimestamp() - t0) * 1000 / Stopwatch.Frequency);
-                if (spent < 33) Thread.Sleep(33 - spent);          // unos 30 fotogramas por segundo como máximo
+                int minMs = low ? 100 : 33;                        // unos 30 fotogramas por segundo como máximo (10 por Bluetooth)
+                if (spent < minMs) Thread.Sleep(minMs - spent);
             }
         }
         catch (Exception e) { Diag.Log("captura: " + e); }

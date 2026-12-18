@@ -27,6 +27,11 @@ AudioSender.RestoreIfNeeded(dataDir);
 var sender = new AudioSender(token, dataDir);
 var receiver = new AudioReceiver();
 var http = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
+var httpBt = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };     // el primer enlace Bluetooth tarda más que uno de red
+HttpClient For(Peer p) => p.Bt is null ? http : httpBt;
+// Puertos locales del túnel Bluetooth de las PCs ya vinculadas por Bluetooth.
+foreach (var bp in store.All().Where(x => x.Bt is not null))
+    store.SetUrl(bp.Host, $"http://127.0.0.1:{BtTunnel.Ensure(bp.Bt!, BtTunnel.ControlUuid)}");
 
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = args, ContentRootPath = AppContext.BaseDirectory });
 builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
@@ -34,6 +39,7 @@ builder.Services.AddSingleton(discovery);
 builder.Services.AddHostedService(_ => discovery);
 builder.Services.AddHostedService(_ => sender);
 builder.Services.AddHostedService(_ => desktop);
+builder.Services.AddHostedService(_ => new BtService(port));
 builder.Services.AddHostedService(_ => new AudioServerService(store, receiver));
 var app = builder.Build();
 
@@ -66,7 +72,7 @@ async Task<AudioState?> FetchState(Peer p, Action<string>? err = null)
     {
         using var req = new HttpRequestMessage(HttpMethod.Get, p.Url + "/api/state");
         req.Headers.Add("X-Token", p.Token);
-        using var r = await http.SendAsync(req);
+        using var r = await For(p).SendAsync(req);
         if (!r.IsSuccessStatusCode) { err?.Invoke(r.StatusCode == System.Net.HttpStatusCode.Unauthorized ? "token" : "offline"); return null; }
         return await r.Content.ReadFromJsonAsync<AudioState>();
     }
@@ -84,21 +90,32 @@ api.MapGet("/peers", async () =>
     }));
     var pairedNames = store.All().Select(p => p.Host).ToHashSet(StringComparer.OrdinalIgnoreCase);
     var found = discovery.Active().Where(f => !pairedNames.Contains(f.Host)).ToList();
+    var pairedBt = store.All().Where(p => p.Bt is not null).Select(p => p.Bt!.ToUpperInvariant()).ToHashSet();
+    foreach (var d in BtTunnel.Nearby.Where(d => !pairedBt.Contains(d.Address) && !pairedNames.Contains(d.Name)))
+        found.Add(new Found(d.Name + " · Bluetooth", "bt:" + d.Address));
     return Results.Ok(new { local, paired, found, listening = receiver.Sources });
 });
 
 api.MapPost("/peers", async (AddPeerReq r) =>
 {
     var url = r.Url.Trim().TrimEnd('/');
+    string? bt = null;
+    if (url.StartsWith("bt:", StringComparison.OrdinalIgnoreCase))
+    {
+        bt = url[3..].Trim().ToUpperInvariant();
+        if (bt.Length != 12 || !bt.All(Uri.IsHexDigit)) return Results.BadRequest("Dirección Bluetooth inválida");
+        url = $"http://127.0.0.1:{BtTunnel.Ensure(bt, BtTunnel.ControlUuid)}";
+    }
     if (!url.Contains("://")) url = "http://" + url;
     if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != "http") return Results.BadRequest("URL inválida");
     if (uri.IsDefaultPort) url = $"http://{uri.Host}:{port}";
     var tok = new string(r.Token.Where(c => !char.IsWhiteSpace(c) && c != '"' && c != '\'').ToArray());     // por si se pegó con espacios, saltos o comillas
-    var probe = new Peer("", url, tok);
+    var probe = new Peer("", url, tok, bt);
     string? why = null;
     var s = await FetchState(probe, e => why = e);
     if (s is null) return Results.BadRequest(why == "token"
         ? "El token es incorrecto. Copia el token del equipo que quieres vincular (botón «Copiar mi token» en ese equipo), no el de esta PC."
+        : bt is not null ? "No se pudo conectar por Bluetooth. Comprueba que las dos PCs estén emparejadas en Windows, con Bluetooth activo y AudioLan abierto en la otra."
         : $"No se pudo conectar con {uri.Host}. Comprueba la dirección, que AudioLan esté abierto allí y que el firewall permita los puertos 5055 y 5058 (TCP) y 5056 (UDP).");
     store.Upsert(probe with { Host = s.Host });
     return Results.Ok(new { host = s.Host });
@@ -108,7 +125,7 @@ api.MapPost("/listen", (ListenReq r) =>
 {
     var p = store.Get(r.Host);
     if (p is null) return Results.NotFound();
-    receiver.Start(p.Host, p.Url, p.Token);
+    receiver.Start(p.Host, p.Url, p.Token, p.Bt);
     return Results.Ok();
 });
 api.MapGet("/settings", () => Results.Ok(SettingsStore.Current));
@@ -138,7 +155,7 @@ async Task<(Peer Peer, VersionInfo? Info, bool Reachable)> AskVersion(Peer p)
     {
         using var req = new HttpRequestMessage(HttpMethod.Get, p.Url + "/api/version");
         req.Headers.Add("X-Token", p.Token);
-        using var r = await http.SendAsync(req);
+        using var r = await For(p).SendAsync(req);
         if (!r.IsSuccessStatusCode) return (p, null, true);
         return (p, await r.Content.ReadFromJsonAsync<VersionInfo>(), true);
     }
@@ -263,7 +280,7 @@ api.MapGet("/remote/{host}/{**path}", async (string host, string path) =>
     req.Headers.Add("X-Token", p.Token);
     try
     {
-        using var r = await http.SendAsync(req);
+        using var r = await For(p).SendAsync(req);
         return Results.Content(await r.Content.ReadAsStringAsync(), "application/json", System.Text.Encoding.UTF8, (int)r.StatusCode);
     }
     catch { return Results.StatusCode(502); }
@@ -282,7 +299,7 @@ api.MapPost("/remote/{host}/{**path}", async (HttpContext ctx, string host, stri
     req.Headers.Add("X-Token", p.Token);
     try
     {
-        using var r = await http.SendAsync(req);
+        using var r = await For(p).SendAsync(req);
         return Results.StatusCode((int)r.StatusCode);
     }
     catch { return Results.StatusCode(502); }

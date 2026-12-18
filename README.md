@@ -42,6 +42,7 @@ Es una aplicación nativa (C# / .NET 8): un único `.exe` en Windows y un paquet
 | **Atajos globales** | Volumen, silencio, reproducción, cambio de equipo y escucha, todos configurables. |
 | **Nombres propios y música** | Haz clic (o toca en Android) en el nombre de una PC para ponerle un alias: la PC lo guarda y todas las demás PCs y celulares vinculados la ven con ese nombre (el nombre real no cambia). Cada tarjeta muestra qué suena: título, artista, álbum, app y tiempo. |
 | **Vincular celulares con QR** | Windows y Debian muestran un código QR; la app de Android lo escanea y vincula sin escribir dirección ni token. |
+| **Bluetooth (solo Windows, experimental)** | Vincula y usa otra PC sin red compartida: control, audio (comprimido con Opus, 150–300 ms de retraso) y escritorio (10 fotogramas por segundo, JPEG más comprimido). Empareja antes las dos PCs en Configuración de Windows; si tienen AudioLan abierto, aparecen en la lista de equipos detectados como «NOMBRE · Bluetooth». |
 | **Actualizaciones** | Desde GitHub Releases o desde otra de tus PCs, con verificación SHA-256. |
 | **Instalador** | Asistente por usuario, sin permisos de administrador, con desinstalación desde *Aplicaciones instaladas*. |
 
@@ -73,7 +74,7 @@ Hay una versión nativa para Linux (Debian 12 o más nuevo, Ubuntu y derivados, 
 </p>
 
 ```bash
-sudo apt install ./audiolan_1.20.2_amd64.deb      # instala también pulseaudio-utils, playerctl, xclip y xrandr
+sudo apt install ./audiolan_1.21.0_amd64.deb      # instala también pulseaudio-utils, playerctl, xclip y xrandr
 audiolan                                         # o búscalo en el menú de aplicaciones
 ```
 
@@ -97,7 +98,7 @@ Compilar el paquete (desde Windows o Linux, con el SDK de .NET 8):
 ```bash
 cd linux
 dotnet publish -c Release -r linux-x64 --self-contained -p:DebugType=none -o publish
-python3 build-deb.py publish audiolan_1.20.2_amd64.deb
+python3 build-deb.py publish audiolan_1.21.0_amd64.deb
 audiolan --selftest      # comprueba los lectores de pactl y playerctl
 ```
 
@@ -152,6 +153,13 @@ Se pueden cambiar en **Ajustes → Atajos**.
 | Atajos | Atajos globales |
 | Equipos | Token propio e instalación en este equipo |
 | Remoto | Aceptar control sin preguntar, mostrar u ocultar el aviso de control y control de ventanas de administrador |
+
+## Solución de problemas
+
+- **No llega el audio o no abre el escritorio remoto.** Comprueba que la PC de origen escuche en los puertos 5058 (audio) y 5059 (escritorio): en Debian, `ss -ltn | grep -E '5058|5059'`; en Windows, `netstat -an | findstr "5058 5059"`. Si no aparecen, reinicia AudioLan y revisa el firewall (Windows: **Permitir en el firewall** en la bandeja; Debian: los comandos `ufw` de [su sección](#instalación-en-debian-y-derivados)).
+- **El puerto dejó de escuchar.** Desde 1.20.2 AudioLan lo reintenta cada 3 segundos y anota el motivo en `desktop.log` (Windows: `%APPDATA%\AudioLan`; Debian: `~/.config/audiolan`), en líneas que empiezan por «audio:» o «escritorio remoto:».
+- **Sin sonido en Debian.** Comprueba que la captura funcione: `parec --device=@DEFAULT_MONITOR@ --format=s16le --rate=48000 --channels=2 | head -c 200000 | wc -c` debe imprimir `200000` mientras suena algo por la salida predeterminada.
+- **Una PC no se ve con su nuevo nombre.** Cambiar el nombre desde otra PC exige 1.19.0 o posterior en ambas.
 
 ## Cómo funciona
 
@@ -255,6 +263,7 @@ El resultado es un único `dist\AudioLan.exe`.
 | `MainForm.cs`, `SettingsForm.cs`, `Ui.cs`, `Tray.cs` | Interfaz y bandeja |
 | `Hotkeys.cs`, `HotkeyCombo.cs` | Atajos globales |
 | `Installer.cs`, `Update.cs` | Instalación y actualizaciones |
+| `TcpServe.cs` | Escucha de los puertos de audio y escritorio, con reintento si falla (compartido con Linux) |
 | `Peers.cs`, `Settings.cs`, `ApiClient.cs` | Equipos vinculados, ajustes y cliente local (compartidos con Linux) |
 | `Aliases.cs`, `RenameForm.cs` | Nombre personalizado de la PC (se publica en `/api/state`; `alias.txt`) |
 | `PairQr.cs`, `PairForm.cs` | Código QR de vinculación para celulares (`linux/PairWindow.cs` en Debian) |

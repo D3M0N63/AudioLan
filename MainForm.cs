@@ -122,7 +122,7 @@ public class PcCard : RoundPanel
         {
             var p = Shared.Store.Get(host!);
             if (p is null) return;
-            new DesktopViewer(p.Host, p.Url, p.Token).Show();
+            new DesktopViewer(p.Host, p.Url, p.Token, p.Bt).Show();
         };
         if (host is not null) Controls.Add(deskBtn);
 

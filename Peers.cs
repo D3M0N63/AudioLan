@@ -6,7 +6,7 @@ using System.Text.Json;
 
 namespace AudioLan;
 
-public record Peer(string Host, string Url, string Token);
+public record Peer(string Host, string Url, string Token, string? Bt = null);   // Bt: dirección Bluetooth si el equipo se vinculó por Bluetooth (Url apunta entonces al puerto local del túnel)
 public record Found(string Host, string Url);
 
 public class PeerStore
@@ -42,6 +42,16 @@ public class PeerStore
 
     // Si un PC cambia de IP (DHCP), actualiza su URL automáticamente.
     public void UpdateUrl(string host, string url)
+    {
+        lock (gate)
+        {
+            var i = peers.FindIndex(x => x.Host.Equals(host, StringComparison.OrdinalIgnoreCase));
+            if (i >= 0 && peers[i].Bt is null && peers[i].Url != url) { peers[i] = peers[i] with { Url = url }; Save(); }
+        }
+    }
+
+    // El puerto local del túnel Bluetooth cambia en cada arranque.
+    public void SetUrl(string host, string url)
     {
         lock (gate)
         {
