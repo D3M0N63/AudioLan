@@ -217,7 +217,7 @@ public class AudioReceiver
                 if (line.ToString().TrimEnd('\r') != "AUDIOLAN-OK") throw new IOException("rechazado");
 
                 var (pre, _, max) = SettingsStore.Profile(SettingsStore.Current.Latency);
-                if (opus) { pre = Math.Max(pre, 300); max = Math.Max(max, 1200); }      // Bluetooth entrega a ráfagas: más colchón, para que un tirón no corte el sonido
+                if (opus) { pre = Math.Max(pre, 200); max = Math.Max(max, 450); }      // Bluetooth entrega a ráfagas (huecos de ~250 ms): colchón de 200 ms, y si el retraso pasa de 450 ms se recorta de golpe
                 play = Process.Start(new ProcessStartInfo("pacat") { RedirectStandardInput = true, UseShellExecute = false, CreateNoWindow = true,
                     ArgumentList = { "--playback", "--format=s16le", "--rate=48000", "--channels=2", $"--latency-msec={pre}", "--client-name=AudioLan", $"--stream-name=Audio de {src.Host}" } });
                 if (play is null) throw new IOException("pacat no disponible");

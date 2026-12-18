@@ -183,7 +183,8 @@ public class SettingsForm : Form
             card7.Controls.Add(Theme.Lbl(st, Theme.F(9.5f), Theme.Text, card7.Fill, 20, sy, 380, 8 + lines * 18));
             sy += 14 + lines * 18;
         }
-        card7.Controls.Add(Theme.Lbl("Por Bluetooth el audio llega comprimido, con 150 a 300 ms de retraso, y el escritorio va a unos 10 fotogramas por segundo. Si algo falla, mira las líneas que empiezan por «bluetooth:» en el registro.", Theme.F(9), Theme.Muted, card7.Fill, 20, sy + 4, 380, 56));
+        card7.Controls.Add(Theme.Lbl("Si el audio del celular suena doble o adelantado: en el celular, Ajustes → Bluetooth → toca esta PC → desactiva «Audio multimedia» (y «Llamadas»). Así el celular solo manda el sonido por AudioLan y no también como parlante Bluetooth de la PC. Deja activado el resto.", Theme.F(9, FontStyle.Bold), Theme.Text, card7.Fill, 20, sy + 4, 380, 76)); sy += 82;
+        card7.Controls.Add(Theme.Lbl("Por Bluetooth el audio llega comprimido, con unos 200 a 450 ms de retraso, y el escritorio va a unos 10 fotogramas por segundo. Si algo falla, mira las líneas que empiezan por «bluetooth:» en el registro.", Theme.F(9), Theme.Muted, card7.Fill, 20, sy + 4, 380, 56));
         var btSet = new TextButton("Abrir ajustes de Bluetooth de Windows", 300) { Left = 20, Top = sy + 70 };
         btSet.Click += (_, _) => { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:bluetooth") { UseShellExecute = true }); } catch { } };
         var btLog = new TextButton("Abrir la carpeta del registro", 300) { Left = 20, Top = sy + 112 };

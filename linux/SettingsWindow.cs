@@ -146,7 +146,8 @@ public class SettingsWindow : Window
             Note("5. En el otro equipo pulsa «Copiar mi token», pégalo en la tarjeta de este y pulsa Vincular."),
             Note("6. Para que se vean entre sí, repite el paso 5 en el otro sentido."),
             Note("Celular Android: empareja el celular, abre la app y pulsa «Compartir audio» (acepta el permiso de Bluetooth). Su token está en «Dirección y token de este celular»."),
-            Note("Por Bluetooth el audio llega comprimido, con 150 a 300 ms de retraso, y el escritorio va a unos 10 fotogramas por segundo. Si algo falla, mira las líneas que empiezan por «bluetooth:» en el registro:"),
+            Note("Si el audio del celular suena doble o adelantado: en el celular, Ajustes → Bluetooth → toca esta PC → desactiva «Audio multimedia» (y «Llamadas»). Así el celular solo manda el sonido por AudioLan y no también como parlante Bluetooth de la PC. Deja activado el resto."),
+            Note("Por Bluetooth el audio llega comprimido, con unos 200 a 450 ms de retraso, y el escritorio va a unos 10 fotogramas por segundo. Si algo falla, mira las líneas que empiezan por «bluetooth:» en el registro:"),
             T.Label(logPath, 11.5, FontWeight.Normal, T.Muted),
             btLog
         } });

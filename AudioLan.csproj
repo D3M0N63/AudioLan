@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>AudioLan</RootNamespace>
-    <Version>1.23.3</Version>
+    <Version>1.23.4</Version>
     <ApplicationIcon>AudioLan.ico</ApplicationIcon>
     <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
   </PropertyGroup>

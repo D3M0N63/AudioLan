@@ -205,7 +205,7 @@ public class AudioReceiver
 
                 var cfg = SettingsStore.Current;
                 var (pre, wasapi, max) = SettingsStore.Profile(cfg.Latency);
-                if (opus) { pre = Math.Max(pre, 300); max = Math.Max(max, 1200); }      // Bluetooth entrega a ráfagas: más colchón, para que un tirón no corte el sonido
+                if (opus) { pre = Math.Max(pre, 200); max = Math.Max(max, 450); }      // Bluetooth entrega a ráfagas (huecos de ~250 ms): colchón de 200 ms, y si el retraso pasa de 450 ms se recorta de golpe
                 const int bytesPerMs = 192;                           // 48000 Hz x 2 canales x 16 bits
                 var fmt = new WaveFormat(48000, 16, 2);
                 var buf = new BufferedWaveProvider(fmt) { BufferDuration = TimeSpan.FromMilliseconds(max * 3), DiscardOnBufferOverflow = true, ReadFully = false };
