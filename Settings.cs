@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace AudioLan;
 
-public record AudioSettings(string Latency, double Gain, bool MuteSource = true, Dictionary<string, string>? Keys = null, bool? Unattended = null, bool? AudioServer = null, bool? HideBanner = null);
+public record AudioSettings(string Latency, double Gain, bool MuteSource = true, Dictionary<string, string>? Keys = null, bool? Unattended = null, bool? AudioServer = null, bool? HideBanner = null, bool? AllHeadphones = null);
 
 public static class SettingsStore
 {
@@ -17,11 +17,11 @@ public static class SettingsStore
     }
 
     static AudioSettings Sanitize(AudioSettings s) =>
-        new(s.Latency is "low" or "normal" or "stable" ? s.Latency : "normal", Math.Clamp(s.Gain, 1.0, 3.0), s.MuteSource, s.Keys, s.Unattended, s.AudioServer, s.HideBanner);
+        new(s.Latency is "low" or "normal" or "stable" ? s.Latency : "normal", Math.Clamp(s.Gain, 1.0, 3.0), s.MuteSource, s.Keys, s.Unattended, s.AudioServer, s.HideBanner, s.AllHeadphones);
 
     public static void Set(AudioSettings s)
     {
-        s = s with { Keys = s.Keys ?? Current.Keys, Unattended = s.Unattended ?? Current.Unattended, AudioServer = s.AudioServer ?? Current.AudioServer, HideBanner = s.HideBanner ?? Current.HideBanner };      // quien no envía atajos no los borra
+        s = s with { Keys = s.Keys ?? Current.Keys, Unattended = s.Unattended ?? Current.Unattended, AudioServer = s.AudioServer ?? Current.AudioServer, HideBanner = s.HideBanner ?? Current.HideBanner, AllHeadphones = s.AllHeadphones ?? Current.AllHeadphones };      // quien no envía atajos no los borra
         Current = Sanitize(s);
         try { File.WriteAllText(file, JsonSerializer.Serialize(Current)); } catch { }
         Changed?.Invoke();

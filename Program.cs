@@ -42,6 +42,7 @@ builder.Services.AddHostedService(_ => sender);
 builder.Services.AddHostedService(_ => desktop);
 builder.Services.AddHostedService(_ => new BtService(port, store));
 builder.Services.AddHostedService(_ => new AudioServerService(store, receiver));
+builder.Services.AddHostedService(_ => new HeadphoneService(receiver));
 var app = builder.Build();
 
 

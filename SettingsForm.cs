@@ -15,7 +15,8 @@ public class SettingsForm : Form
     readonly Label hkHint;
     string? capturingId;
     readonly TextButton[] muteBtns;
-    bool muteSource = true;
+    bool muteSource = true, allPhones = true;
+    readonly TextButton[] phoneBtns = new TextButton[2];
     bool unattended, hideBanner;
     readonly TextButton[] unBtns = new TextButton[2], bnBtns = new TextButton[2];
     string latency = "normal"; double gain = 1.0;
@@ -48,7 +49,7 @@ public class SettingsForm : Form
         card.Controls.AddRange(new Control[] { ver, sub, status, check, install });
 
         var sec2 = Theme.Lbl("AUDIO RECIBIDO DE OTRA PC", Theme.F(8, FontStyle.Bold), Theme.Muted, Theme.Bg, 20, 6, 300, 18);
-        var card2 = new RoundPanel { Left = 20, Top = 32, Width = 420, Height = 360 };
+        var card2 = new RoundPanel { Left = 20, Top = 32, Width = 420, Height = 490 };
         var t1 = Theme.Lbl("Latencia", Theme.F(10.5f, FontStyle.Bold), Theme.Text, card2.Fill, 20, 16, 200, 22);
         latBtns = new TextButton[3];
         var latNames = new[] { "Baja", "Normal", "Estable" };
@@ -80,6 +81,18 @@ public class SettingsForm : Form
         }
         var muteHint = Theme.Lbl("Mientras escuchas su audio aquí, ese equipo no suena por sus altavoces. Recupera su volumen al dejar de escuchar.", Theme.F(9), Theme.Muted, card2.Fill, 20, 306, 380, 40);
         card2.Controls.AddRange(new Control[] { t3, muteBtns[0], muteBtns[1], muteHint });
+        var t8 = Theme.Lbl("Sonar en todos los audífonos", Theme.F(10.5f, FontStyle.Bold), Theme.Text, card2.Fill, 20, 356, 300, 22);
+        for (int i = 0; i < 2; i++)
+        {
+            bool val = i == 0;
+            phoneBtns[i] = new TextButton(muteNames[i], 120) { Left = 20 + i * 128, Top = 384 };
+            phoneBtns[i].Click += async (_, _) => { allPhones = val; ShowSelection(); await Save(); };
+            card2.Controls.Add(phoneBtns[i]);
+        }
+        var found = HeadphoneService.Detected();
+        var phoneHint = Theme.Lbl("Con dos o más conectados a esta PC, suenan a la vez. Detectados ahora: " + (found.Count == 0 ? "ninguno." : $"{found.Count} ({string.Join(", ", found)})."), Theme.F(9), Theme.Muted, card2.Fill, 20, 424, 380, 54);
+        phoneHint.AutoEllipsis = true;
+        card2.Controls.AddRange(new Control[] { t8, phoneHint });
         card2.Controls.AddRange(new Control[] { t1, latBtns[0], latBtns[1], latBtns[2], latHint, t2, gainBtns[0], gainBtns[1], gainBtns[2], gainHint });
 
         var sec3 = Theme.Lbl("ATAJOS DE TECLADO", Theme.F(8, FontStyle.Bold), Theme.Muted, Theme.Bg, 20, 6, 300, 18);
@@ -221,7 +234,7 @@ public class SettingsForm : Form
         Shown += async (_, _) =>
         {
             var cur = await api.GetSettingsAsync();
-            if (cur is not null) { latency = cur.Latency; gain = cur.Gain; muteSource = cur.MuteSource; unattended = cur.Unattended == true; hideBanner = cur.HideBanner == true; ShowSelection(); }
+            if (cur is not null) { latency = cur.Latency; gain = cur.Gain; muteSource = cur.MuteSource; unattended = cur.Unattended == true; hideBanner = cur.HideBanner == true; allPhones = cur.AllHeadphones != false; ShowSelection(); }
         };
         CancelButton = null;
     }
@@ -322,10 +335,11 @@ public class SettingsForm : Form
         unBtns[0].Primary = unattended; unBtns[1].Primary = !unattended; unBtns[0].Invalidate(); unBtns[1].Invalidate();
         bnBtns[0].Primary = !hideBanner; bnBtns[1].Primary = hideBanner; bnBtns[0].Invalidate(); bnBtns[1].Invalidate();
         muteBtns[0].Primary = muteSource; muteBtns[1].Primary = !muteSource; muteBtns[0].Invalidate(); muteBtns[1].Invalidate();
+        phoneBtns[0].Primary = allPhones; phoneBtns[1].Primary = !allPhones; phoneBtns[0].Invalidate(); phoneBtns[1].Invalidate();
         latHint.Text = LatHints[Math.Max(0, Array.IndexOf(LatKeys, latency))];
     }
 
-    Task Save() => api.SetSettingsAsync(new AudioSettings(latency, gain, muteSource, null, unattended, null, hideBanner));
+    Task Save() => api.SetSettingsAsync(new AudioSettings(latency, gain, muteSource, null, unattended, null, hideBanner, allPhones));
 
     protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Theme.DarkTitle(Handle); }
 

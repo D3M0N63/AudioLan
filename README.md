@@ -35,6 +35,7 @@ Es una aplicación nativa (C# / .NET 8): un único `.exe` en Windows y un paquet
 | **Windows, Debian y Android** | Aplicación nativa para Windows y Debian, con las mismas funciones (ver [comparativa](#instalación-en-debian-y-derivados)), y una app de [Android](#audiolan-para-android). |
 | **Panel de equipos** | Volumen, silencio, reproducir/pausar y siguiente/anterior de cualquier PC, más volumen por aplicación. |
 | **Audio compartido** | Una PC reproduce el audio de otra por su salida predeterminada. Opcionalmente la PC de origen se silencia mientras tanto. |
+| **Varios audífonos (Windows)** | Si hay dos o más audífonos conectados a la PC, todo lo que suena sale por todos a la vez. Se puede desactivar en *Ajustes → Audio*. |
 | **Servidor de audio** | Eliges una PC y esta escucha automáticamente a todas las demás a la vez, sin elegirlas una por una. |
 | **Control de escritorio** | Ver y controlar otra PC: ratón, teclado, portapapeles de texto, pantalla completa y selector visual de monitor. Pide permiso en la PC controlada. |
 | **PCs sin monitor** | Modo «aceptar sin preguntar» para controlar un equipo que no tiene a nadie delante. |
@@ -74,7 +75,7 @@ Hay una versión nativa para Linux (Debian 12 o más nuevo, Ubuntu y derivados, 
 </p>
 
 ```bash
-sudo apt install ./audiolan_1.24.1_amd64.deb      # instala también pulseaudio-utils, playerctl, xclip y xrandr
+sudo apt install ./audiolan_1.25.0_amd64.deb      # instala también pulseaudio-utils, playerctl, xclip y xrandr
 audiolan                                         # o búscalo en el menú de aplicaciones
 ```
 
@@ -98,7 +99,7 @@ Compilar el paquete (desde Windows o Linux, con el SDK de .NET 8):
 ```bash
 cd linux
 dotnet publish -c Release -r linux-x64 --self-contained -p:DebugType=none -o publish
-python3 build-deb.py publish audiolan_1.24.1_amd64.deb
+python3 build-deb.py publish audiolan_1.25.0_amd64.deb
 audiolan --selftest      # comprueba los lectores de pactl y playerctl
 ```
 
