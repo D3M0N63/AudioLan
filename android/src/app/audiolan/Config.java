@@ -12,7 +12,7 @@ import java.util.Collections;
 // Token, nombre del equipo y dirección en la red. Los puertos son los mismos que usa AudioLan en las PCs.
 final class Config {
     static final int HTTP_PORT = 5055, UDP_PORT = 5056, AUDIO_PORT = 5058;
-    static final String VERSION = "1.25.0";
+    static final String VERSION = "1.25.1";
 
     static String token(Context c) {
         SharedPreferences p = c.getSharedPreferences("audiolan", Context.MODE_PRIVATE);

@@ -114,7 +114,25 @@ public static class AudioControl
         return mgr.GetCurrentSession();
     }
 
+    // El servicio multimedia de Windows a veces deja de contestar. No debe arrastrar al panel: se espera poco y, mientras la consulta
+    // anterior siga colgada, no se lanza otra.
+    static readonly TimeSpan MediaWait = TimeSpan.FromMilliseconds(1500);
+    static Task<MediaInfo?>? mediaQuery;
+    static readonly object mediaGate = new();
+
     public static async Task<MediaInfo?> GetMediaAsync()
+    {
+        Task<MediaInfo?> t;
+        lock (mediaGate)
+        {
+            if (mediaQuery is null || mediaQuery.IsCompleted) mediaQuery = Task.Run(QueryMediaAsync);
+            t = mediaQuery;
+        }
+        try { return await t.WaitAsync(MediaWait); }
+        catch { return null; }
+    }
+
+    static async Task<MediaInfo?> QueryMediaAsync()
     {
         var s = await SessionAsync();
         if (s is null) return null;
@@ -132,6 +150,12 @@ public static class AudioControl
     }
 
     public static async Task<bool> MediaCommandAsync(string cmd)
+    {
+        try { return await Task.Run(() => SendMediaAsync(cmd)).WaitAsync(MediaWait); }
+        catch { return false; }
+    }
+
+    static async Task<bool> SendMediaAsync(string cmd)
     {
         var s = await SessionAsync();
         if (s is null) return false;
