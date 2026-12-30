@@ -82,7 +82,7 @@ final class PcCard extends LinearLayout {
         LinearLayout extras = Ui.row(a); extras.setPadding(0, Ui.dp(a, 4), 0, 0);
         deskBtn = Ui.ghost(a, "Escritorio remoto"); appsBtn = Ui.ghost(a, "Volumen por app  ▾");
         extras.addView(deskBtn, new LayoutParams(0, -2, 1)); extras.addView(appsBtn, new LayoutParams(0, -2, 1));
-        deskBtn.setOnClickListener(v -> { if (peer.url.startsWith("https://")) Ui.toast(act, "El escritorio por túnel (otra red) aún no está disponible en Android. Desde una PC sí funciona."); else act.startActivity(new Intent(act, DesktopActivity.class).putExtra("host", peer.host)); });
+        deskBtn.setOnClickListener(v -> act.startActivity(new Intent(act, DesktopActivity.class).putExtra("host", peer.host)));
         appsBtn.setOnClickListener(v -> { expanded = !expanded; appsBtn.setText(expanded ? "Ocultar apps  ▴" : "Volumen por app  ▾"); appsPanel.setVisibility(expanded ? VISIBLE : GONE); if (expanded) loadApps(); });
         addView(extras);
         addView(appsPanel);

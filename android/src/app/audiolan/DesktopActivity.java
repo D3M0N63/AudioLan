@@ -79,9 +79,11 @@ public class DesktopActivity extends Activity {
 
     private void connect() {
         try {
-            sock = new Socket(); sock.connect(new InetSocketAddress(peer.ip(), 5059), 5000); sock.setTcpNoDelay(true);
+            // Un equipo de otra red (dirección https://, túnel de Cloudflare) se alcanza por WebSocket y con poco ancho de banda (DESK2); uno de la red local, por TCP directo.
+            boolean web = peer.url.startsWith("https://");
+            if (web) sock = WsSocket.open(peer.url, peer.token, "desktop", 15000); else { sock = new Socket(); sock.connect(new InetSocketAddress(peer.ip(), 5059), 5000); sock.setTcpNoDelay(true); }
             out = sock.getOutputStream(); InputStream in = new BufferedInputStream(sock.getInputStream(), 1 << 16);
-            out.write(("AUDIOLAN-DESK1\n" + peer.token + "\n" + Config.deviceName(this) + "\n").getBytes(StandardCharsets.UTF_8)); out.flush();
+            out.write((web ? "AUDIOLAN-DESK2\n" + peer.token + "\n" + Config.deviceName(this) + "\n1\n" : "AUDIOLAN-DESK1\n" + peer.token + "\n" + Config.deviceName(this) + "\n").getBytes(StandardCharsets.UTF_8)); out.flush();
             setStatus("Esperando a que acepten en " + peer.host + "…");
             sock.setSoTimeout(45000); String reply = line(in); sock.setSoTimeout(0);
             String[] p = reply.split(" ");
@@ -105,7 +107,7 @@ public class DesktopActivity extends Activity {
                     case 2: draw(null, data); break;
                 }
             }
-        } catch (Exception e) { if (!closed) setStatus(live ? "Se perdió la conexión." : "No se pudo conectar con " + peer.host + ". Comprueba que tenga una versión con control de escritorio y el puerto 5059 permitido."); }
+        } catch (Exception e) { if (!closed) setStatus(live ? "Se perdió la conexión." : "No se pudo conectar con " + peer.host + (peer.url.startsWith("https://") ? ": " + e.getMessage() + ". Comprueba que el túnel esté activo en ese equipo y que tenga AudioLan 1.26 o posterior." : ". Comprueba que tenga una versión con control de escritorio y el puerto 5059 permitido.")); }
         finally { live = false; ui.post(() -> view.postInvalidate()); }
     }
 
