@@ -22,6 +22,7 @@
     <Compile Include="..\PairQr.cs" Link="Shared\PairQr.cs" />
     <Compile Include="..\Aliases.cs" Link="Shared\Aliases.cs" />
     <Compile Include="..\TcpServe.cs" Link="Shared\TcpServe.cs" />
+    <Compile Include="..\WebTunnel.cs" Link="Shared\WebTunnel.cs" />
     <AvaloniaResource Include="Assets\icon.png" />
     <PackageReference Include="Avalonia" Version="11.2.3" />
     <PackageReference Include="Avalonia.Desktop" Version="11.2.3" />

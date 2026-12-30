@@ -176,9 +176,10 @@ public class AudioReceiver
         Stop(host);
         var s = new Source { Host = host, Url = url, Token = token, Bt = bt };
         sources[host] = s;
-        var ip = bt is null ? new Uri(url).Host : "127.0.0.1";
-        int port = bt is null ? AudioSender.Port : BtTunnel.Ensure(bt, BtTunnel.AudioUuid);
-        _ = Task.Run(() => Loop(s, ip, port, token, bt is not null, s.Cts.Token));
+        bool web = bt is null && WebTunnel.IsWebUrl(url);          // equipo de otra red, por un túnel https
+        var ip = bt is null && !web ? new Uri(url).Host : "127.0.0.1";
+        int port = web ? WebTunnel.Ensure(url, token, "audio") : bt is null ? AudioSender.Port : BtTunnel.Ensure(bt, BtTunnel.AudioUuid);
+        _ = Task.Run(() => Loop(s, ip, port, token, bt is not null || web, s.Cts.Token));
     }
 
     // Reconecta con los ajustes nuevos (p. ej. al cambiar la latencia).

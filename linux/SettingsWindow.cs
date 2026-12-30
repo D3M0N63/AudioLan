@@ -148,6 +148,12 @@ public class SettingsWindow : Window
             Note("Celular Android: empareja el celular, abre la app y pulsa «Compartir audio» (acepta el permiso de Bluetooth). Su token está en «Dirección y token de este celular»."),
             Note("Si el audio del celular suena doble o adelantado: en el celular, Ajustes → Bluetooth → toca esta PC → desactiva «Audio multimedia» (y «Llamadas»). Así el celular solo manda el sonido por AudioLan y no también como parlante Bluetooth de la PC. Deja activado el resto."),
             Note("Por Bluetooth el audio llega comprimido, con unos 200 a 450 ms de retraso, y el escritorio va a unos 10 fotogramas por segundo. Si algo falla, mira las líneas que empiezan por «bluetooth:» en el registro:"),
+            T.Label("Entrar desde otra red", 14, FontWeight.Bold),
+            Note("Controla un equipo que está en otra red, por un túnel cifrado (HTTPS) y sin abrir puertos del router."),
+            Note("1. En el equipo que quieres controlar instala Cloudflare Tunnel (cloudflared; para Debian, el paquete .deb de developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads) o en Windows: winget install Cloudflare.cloudflared."),
+            Note("2. Para probar sin cuenta, ejecuta en ese equipo: cloudflared tunnel --url http://localhost:5055. Muestra una dirección https://….trycloudflare.com (cambia cada vez). Para una dirección fija, crea un túnel con nombre en tu cuenta de Cloudflare que apunte a http://localhost:5055."),
+            Note("3. En este equipo, en «Vincular por dirección», pega esa dirección https:// y el token del otro, y pulsa Vincular."),
+            Note("4. Usa volumen, música, escuchar audio y escritorio como siempre. El audio y el escritorio van comprimidos, como por Bluetooth. Quien conozca la dirección y el token controla ese equipo: no compartas el token."),
             T.Label(logPath, 11.5, FontWeight.Normal, T.Muted),
             btLog
         } });
@@ -156,7 +162,7 @@ public class SettingsWindow : Window
         // Pestañas: cada grupo de ajustes en su panel, para que la ventana no sea una lista interminable.
         var panels = new (string Key, string Title, Control Body)[]
         {
-            ("audio", "Audio", audio), ("keys", "Atajos", hot), ("remote", "Remoto", remote), ("bt", "Bluetooth", btCard),
+            ("audio", "Audio", audio), ("keys", "Atajos", hot), ("remote", "Remoto", remote), ("bt", "Conexión", btCard),
             ("general", "General", new StackPanel { Spacing = 12, Children = { sys, net, upd, me } })
         };
         var tabGrid = new UniformGrid { Columns = panels.Length };

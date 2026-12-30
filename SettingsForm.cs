@@ -176,7 +176,7 @@ public class SettingsForm : Form
         FormClosed += (_, _) => admTimer.Dispose();
         RefreshAdmin();
 
-        var sec7 = Theme.Lbl("CONECTAR POR BLUETOOTH", Theme.F(8, FontStyle.Bold), Theme.Muted, Theme.Bg, 20, 6, 300, 18);
+        var sec7 = Theme.Lbl("Conectar por Bluetooth", Theme.F(9, FontStyle.Bold), Theme.Muted, Theme.Bg, 20, 6, 300, 18);
         var card7 = new RoundPanel { Left = 20, Top = 32, Width = 420, Height = 520 };
         card7.Controls.Add(Theme.Lbl("Sin red compartida: control, audio y escritorio entre dos PCs con Windows.", Theme.F(9.5f, FontStyle.Bold), Theme.Text, card7.Fill, 20, 14, 380, 40));
         var steps = new[]
@@ -205,18 +205,42 @@ public class SettingsForm : Form
         card7.Controls.AddRange(new Control[] { btSet, btLog });
         card7.Height = sy + 112 + 28 + 28;
 
+        // Acceso desde otra red: un túnel cifrado (Cloudflare Tunnel) publica el control por HTTPS; el audio y el escritorio van dentro de un WebSocket sobre ese mismo túnel.
+        var sec8 = Theme.Lbl("Entrar desde otra red", Theme.F(9, FontStyle.Bold), Theme.Muted, Theme.Bg, 20, card7.Top + card7.Height + 18, 300, 18);
+        var card8 = new RoundPanel { Left = 20, Top = sec8.Top + 26, Width = 420, Height = 300 };
+        card8.Controls.Add(Theme.Lbl("Controla una PC que está en otra red, por un túnel cifrado (HTTPS) y sin abrir puertos del router.", Theme.F(9.5f, FontStyle.Bold), Theme.Text, card8.Fill, 20, 14, 380, 40));
+        var remoteSteps = new[]
+        {
+            "1. En la PC que quieres controlar instala Cloudflare Tunnel: en una terminal, «winget install Cloudflare.cloudflared».",
+            "2. Para probar sin cuenta, ejecuta en esa PC el comando de abajo. Muestra una dirección https://….trycloudflare.com (cambia cada vez). Para una dirección fija, crea un túnel con nombre en tu cuenta de Cloudflare que apunte a http://localhost:5055.",
+            "3. En esta PC, en «Vincular por dirección», pega esa dirección https:// y el token de la otra PC, y pulsa Vincular.",
+            "4. Usa volumen, música, escuchar audio y escritorio como siempre. El audio y el escritorio van comprimidos, como por Bluetooth."
+        };
+        int ny = 58;
+        foreach (var st in remoteSteps)
+        {
+            int lines = st.Length > 200 ? 5 : st.Length > 110 ? 3 : st.Length > 62 ? 2 : 1;
+            card8.Controls.Add(Theme.Lbl(st, Theme.F(9.5f), Theme.Text, card8.Fill, 20, ny, 380, 8 + lines * 18));
+            ny += 14 + lines * 18;
+        }
+        card8.Controls.Add(Theme.Lbl("Quien conozca la dirección y el token controla esa PC. No compartas el token; con Cloudflare Access puedes añadir otra capa de protección.", Theme.F(9), Theme.Muted, card8.Fill, 20, ny + 2, 380, 40));
+        var cfCopy = new TextButton("Copiar el comando del túnel de prueba", 300) { Left = 20, Top = ny + 48 };
+        cfCopy.Click += (_, _) => { try { Clipboard.SetText("cloudflared tunnel --url http://localhost:5055"); cfCopy.Text = "Comando copiado"; } catch { } };
+        card8.Controls.Add(cfCopy);
+        card8.Height = ny + 48 + 34 + 24;
+
         // Seis páginas que caben sin desplazamiento; la navegación va arriba.
         var host = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg };
         pages = new Panel[6];
-        for (int i = 0; i < 6; i++) { pages[i] = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg, Visible = i == 0 }; host.Controls.Add(pages[i]); }
+        for (int i = 0; i < 6; i++) { pages[i] = i == 5 ? new QuietPanel { Dock = DockStyle.Fill, BackColor = Theme.Bg, Visible = false } : new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg, Visible = i == 0 }; host.Controls.Add(pages[i]); }
         pages[0].Controls.AddRange(new Control[] { sec, card });
         pages[4].Controls.AddRange(new Control[] { sec4, card4, sec6, card6 });
         pages[1].Controls.AddRange(new Control[] { sec2, card2 });
         pages[2].Controls.AddRange(new Control[] { sec3, card3 });
         pages[3].Controls.AddRange(new Control[] { sec5, card5 });
-        pages[5].Controls.AddRange(new Control[] { sec7, card7 });
+        pages[5].Controls.AddRange(new Control[] { sec7, card7, sec8, card8 });
         var nav = new Panel { Dock = DockStyle.Top, Height = 62, BackColor = Theme.Bg };
-        var tabNames = new[] { "General", "Audio", "Atajos", "Equipos", "Remoto", "Bluetooth" };
+        var tabNames = new[] { "General", "Audio", "Atajos", "Equipos", "Remoto", "Conexión" };
         tabs = new TextButton[6];
         for (int i = 0; i < 6; i++)
         {

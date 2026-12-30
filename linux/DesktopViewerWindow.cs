@@ -61,7 +61,9 @@ public class DesktopViewerWindow : Window
         paintTimer.Tick += (_, _) => { PaintFrame(); if (bar.IsVisible && Environment.TickCount64 - barShownAt > 2500 && !bar.IsPointerOver) bar.IsVisible = false; };
         clipTimer.Tick += async (_, _) => await PollClipboard();
         paintTimer.Start();
-        Task.Run(() => bt is null ? Connect(new Uri(url).Host, DesktopServer.Port, token, false) : Connect("127.0.0.1", BtTunnel.Ensure(bt, BtTunnel.DesktopUuid), token, true));
+        Task.Run(() => bt is not null ? Connect("127.0.0.1", BtTunnel.Ensure(bt, BtTunnel.DesktopUuid), token, true)
+            : WebTunnel.IsWebUrl(url) ? Connect("127.0.0.1", WebTunnel.Ensure(url, token, "desktop"), token, true)
+            : Connect(new Uri(url).Host, DesktopServer.Port, token, false));
     }
 
     // ---- conexión ----

@@ -49,7 +49,9 @@ public class DesktopViewer : Form
             if (!bar.RectangleToScreen(bar.ClientRectangle).Contains(Cursor.Position)) bar.Visible = false;
         };
         barTimer.Start();
-        Task.Run(() => bt is null ? Connect(new Uri(url).Host, DesktopServer.Port, token, false) : Connect("127.0.0.1", BtTunnel.Ensure(bt, BtTunnel.DesktopUuid), token, true));
+        Task.Run(() => bt is not null ? Connect("127.0.0.1", BtTunnel.Ensure(bt, BtTunnel.DesktopUuid), token, true)
+            : WebTunnel.IsWebUrl(url) ? Connect("127.0.0.1", WebTunnel.Ensure(url, token, "desktop"), token, true)
+            : Connect(new Uri(url).Host, DesktopServer.Port, token, false));
     }
 
     protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Theme.DarkTitle(Handle); }

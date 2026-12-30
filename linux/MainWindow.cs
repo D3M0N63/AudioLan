@@ -260,7 +260,7 @@ public class MainWindow : Window
         foundEmpty.TextWrapping = TextWrapping.Wrap; foundEmpty.TextTrimming = TextTrimming.None;
         btEmpty = T.Label("No se encontró ningún equipo por Bluetooth. Solo salen los emparejados con esta PC (ajustes de Bluetooth del escritorio o bluetoothctl): empareja cada uno y abre AudioLan 1.23 o posterior en él. La búsqueda se repite cada 20 s.", 12.5, FontWeight.Normal, T.Muted);
         btEmpty.TextWrapping = TextWrapping.Wrap; btEmpty.TextTrimming = TextTrimming.None;
-        manualUrl = T.Input("IP o nombre del equipo, por ejemplo 192.168.1.20"); manualToken = T.Input("Token de ese equipo");
+        manualUrl = T.Input("IP, nombre o dirección https:// del equipo"); manualToken = T.Input("Token de ese equipo");
         var pairBtn = T.Btn("Vincular", true, 40); pairBtn.Width = 108;
         manualMsg = T.Label("", 12, FontWeight.Normal, T.Bad); manualMsg.TextWrapping = TextWrapping.Wrap;
         pairBtn.Click += async (_, _) => await TryAdd(manualUrl.Text ?? "", manualToken.Text ?? "", manualMsg, () => { manualUrl.Text = ""; manualToken.Text = ""; });

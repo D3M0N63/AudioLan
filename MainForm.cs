@@ -289,7 +289,7 @@ public class MainForm : Form
 
         // Añadir por IP
         var manual = new RoundPanel { Width = 540, Height = 130, Margin = new Padding(0, 0, 0, 0) };
-        var url = new Field("IP o nombre del equipo, por ejemplo 192.168.1.20", 500) { Left = 20, Top = 16, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+        var url = new Field("IP, nombre o dirección https:// del equipo", 500) { Left = 20, Top = 16, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
         var tok = new Field("Token de ese equipo", 380) { Left = 20, Top = 62, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
         var add = new TextButton("Vincular", 108, true) { Left = 540 - 20 - 108, Top = 63, Anchor = AnchorStyles.Top | AnchorStyles.Right };
         var msg = Theme.Lbl("", Theme.F(9), Theme.Bad, manual.Fill, 20, 104, 500, 18); msg.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;

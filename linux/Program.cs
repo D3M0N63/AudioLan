@@ -42,7 +42,7 @@ var receiver = new AudioReceiver();
 var http = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
 var httpBt = new HttpClient(new SocketsHttpHandler { MaxConnectionsPerServer = 2 }) { Timeout = TimeSpan.FromSeconds(10) };     // el primer enlace Bluetooth tarda más que uno de red
 var volGate = new object(); var volBusy = new HashSet<string>(); var volPending = new Dictionary<string, string>();
-HttpClient For(Peer p) => p.Bt is null ? http : httpBt;
+HttpClient For(Peer p) => p.IsSlow() ? httpBt : http;
 // Puertos locales del túnel Bluetooth de las PCs ya vinculadas por Bluetooth.
 foreach (var bp in store.All().Where(x => x.Bt is not null))
     store.SetUrl(bp.Host, $"http://127.0.0.1:{BtTunnel.Ensure(bp.Bt!, BtTunnel.ControlUuid)}");
@@ -58,6 +58,7 @@ builder.Services.AddHostedService(_ => new DesktopServer(token));
 builder.Services.AddHostedService(_ => new BtService(port));
 var app = builder.Build();
 
+WebTunnel.Map(app, token);                // audio y escritorio por WebSocket, para equipos de otra red
 var api = app.MapGroup("/api");
 api.AddEndpointFilter(async (ctx, next) =>
 {
@@ -97,7 +98,7 @@ var btBusy = new System.Collections.Concurrent.ConcurrentDictionary<string, Task
 async Task<PeerView> ViewOf(Peer p)
 {
     async Task<PeerView> Fetch() { string? error = null; var s = await FetchState(p, e => error = e); return new PeerView(p.Host, s is not null, error, s); }
-    if (p.Bt is null) return await Fetch();
+    if (!p.IsSlow()) return await Fetch();
     var t = btBusy.GetOrAdd(p.Host, k => Task.Run(async () => { try { var v = await Fetch(); btLast[p.Host] = v; return v; } finally { btBusy.TryRemove(p.Host, out Task<PeerView>? _x); } }));
     if (await Task.WhenAny(t, Task.Delay(1500)) == t) return await t;
     return btLast.TryGetValue(p.Host, out var old) ? old : new PeerView(p.Host, false, "offline", null);
@@ -125,8 +126,8 @@ api.MapPost("/peers", async (AddPeerReq r) =>
         url = $"http://127.0.0.1:{BtTunnel.Ensure(bt, BtTunnel.ControlUuid)}";
     }
     if (!url.Contains("://")) url = "http://" + url;
-    if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != "http") return Results.BadRequest("URL inválida");
-    if (uri.IsDefaultPort) url = $"http://{uri.Host}:{port}";
+    if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")) return Results.BadRequest("URL inválida");
+    if (uri.Scheme == "http" && uri.IsDefaultPort) url = $"http://{uri.Host}:{port}";          // https se deja tal cual: es la dirección pública del túnel
     var tok = new string(r.Token.Where(c => !char.IsWhiteSpace(c) && c != '"' && c != '\'').ToArray());     // por si se pegó con espacios, saltos o comillas
     var probe = new Peer("", url, tok, bt);
     string? why = null;
@@ -200,7 +201,7 @@ api.MapPost("/remote/{host}/{**path}", async (HttpContext ctx, string host, stri
     }
     // El volumen se manda mientras se arrastra el control. Por Bluetooth cada enlace tarda y se acumularían:
     // se envía una orden a la vez y, mientras tanto, solo se guarda la última.
-    if (p.Bt is not null && path == "volume")
+    if (p.IsSlow() && path == "volume")
     {
         var key = p.Host.ToLowerInvariant();
         lock (volGate) { if (volBusy.Contains(key)) { volPending[key] = body; return Results.Ok(); } volBusy.Add(key); }

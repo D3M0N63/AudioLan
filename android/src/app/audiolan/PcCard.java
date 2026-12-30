@@ -70,7 +70,9 @@ final class PcCard extends LinearLayout {
         listenBtn = Ui.button(a, "Escuchar su audio aquí", false); srvBtn = Ui.button(a, "Usar como servidor", false);
         actionRow.addView(listenBtn, new LayoutParams(0, -2, 1)); actionRow.addView(srvBtn, Ui.lp(a, 0, -2, 8, 0, 0, 0)); ((LayoutParams) srvBtn.getLayoutParams()).weight = 1;
         listenBtn.setOnClickListener(v -> {
-            if (ListenService.isListening(peer.host)) ListenService.stopListening(act, peer.host); else ListenService.listen(act, peer.host);
+            if (ListenService.isListening(peer.host)) ListenService.stopListening(act, peer.host);
+            else if (peer.url.startsWith("https://")) Ui.toast(act, "El audio por túnel (otra red) aún no está disponible en Android. Desde una PC sí funciona.");
+            else ListenService.listen(act, peer.host);
             refreshButtons();
         });
         srvBtn.setOnClickListener(v -> actions.setServer(peer, !isServer));
@@ -80,7 +82,7 @@ final class PcCard extends LinearLayout {
         LinearLayout extras = Ui.row(a); extras.setPadding(0, Ui.dp(a, 4), 0, 0);
         deskBtn = Ui.ghost(a, "Escritorio remoto"); appsBtn = Ui.ghost(a, "Volumen por app  ▾");
         extras.addView(deskBtn, new LayoutParams(0, -2, 1)); extras.addView(appsBtn, new LayoutParams(0, -2, 1));
-        deskBtn.setOnClickListener(v -> act.startActivity(new Intent(act, DesktopActivity.class).putExtra("host", peer.host)));
+        deskBtn.setOnClickListener(v -> { if (peer.url.startsWith("https://")) Ui.toast(act, "El escritorio por túnel (otra red) aún no está disponible en Android. Desde una PC sí funciona."); else act.startActivity(new Intent(act, DesktopActivity.class).putExtra("host", peer.host)); });
         appsBtn.setOnClickListener(v -> { expanded = !expanded; appsBtn.setText(expanded ? "Ocultar apps  ▴" : "Volumen por app  ▾"); appsPanel.setVisibility(expanded ? VISIBLE : GONE); if (expanded) loadApps(); });
         addView(extras);
         addView(appsPanel);

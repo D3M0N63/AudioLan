@@ -46,7 +46,7 @@ public class PeerStore
         lock (gate)
         {
             var i = peers.FindIndex(x => x.Host.Equals(host, StringComparison.OrdinalIgnoreCase));
-            if (i >= 0 && peers[i].Bt is null && peers[i].Url != url) { peers[i] = peers[i] with { Url = url }; Save(); }
+            if (i >= 0 && peers[i].Bt is null && !peers[i].IsWeb() && peers[i].Url != url) { peers[i] = peers[i] with { Url = url }; Save(); }
         }
     }
 

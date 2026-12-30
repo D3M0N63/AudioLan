@@ -215,6 +215,18 @@ public static class AppIcon
 }
 
 // Panel con desplazamiento sin barra visible: se mueve con la rueda del ratón.
+public class QuietPanel : Panel
+{
+    [DllImport("user32.dll")] static extern bool ShowScrollBar(IntPtr h, int bar, bool show);
+    public QuietPanel() { AutoScroll = true; }
+    protected override void OnMouseEnter(EventArgs e) { Focus(); base.OnMouseEnter(e); }
+    protected override void WndProc(ref Message m)
+    {
+        if (IsHandleCreated) ShowScrollBar(Handle, 3, false);
+        base.WndProc(ref m);
+    }
+}
+
 public class QuietFlow : FlowLayoutPanel
 {
     [DllImport("user32.dll")] static extern bool ShowScrollBar(IntPtr h, int bar, bool show);
