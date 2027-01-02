@@ -135,6 +135,7 @@ public static unsafe class ScreenGrab
         var root = X.XDefaultRootWindow(dpy);
         byte[] prev = Array.Empty<byte>(), now = Array.Empty<byte>();
         Rect rect = new(0, 0, 0, 0); int applied = -1; bool first = true;
+        int q = 40; long sendMs = 0;                 // calidad JPEG del modo de poco ancho de banda: se adapta a lo que tarda el envío
         try
         {
             while (!ct.IsCancellationRequested)
@@ -164,18 +165,19 @@ public static unsafe class ScreenGrab
                         }
                 }
 
-                if (first || changed.Count > tilesX * tilesY * 0.45) { Send(ns, 1, EncodeJpeg(now, stride, 0, 0, w, h, low ? 40 : 65)); first = false; }
+                if (first || changed.Count > tilesX * tilesY * 0.45) { long s0 = Stopwatch.GetTimestamp(); Send(ns, 1, EncodeJpeg(now, stride, 0, 0, w, h, low ? q : 65)); first = false; sendMs = (Stopwatch.GetTimestamp() - s0) * 1000 / Stopwatch.Frequency; }
                 else if (changed.Count > 0)
                 {
                     using var ms = new MemoryStream(); using var bw = new BinaryWriter(ms);
                     bw.Write((ushort)changed.Count);
                     foreach (var r in changed)
                     {
-                        var jpg = EncodeJpeg(now, stride, r.X, r.Y, r.W, r.H, low ? 45 : 72);
+                        var jpg = EncodeJpeg(now, stride, r.X, r.Y, r.W, r.H, low ? q + 5 : 72);
                         bw.Write((ushort)r.X); bw.Write((ushort)r.Y); bw.Write(jpg.Length); bw.Write(jpg);
                     }
-                    Send(ns, 2, ms.ToArray());
+                    long s0 = Stopwatch.GetTimestamp(); Send(ns, 2, ms.ToArray()); sendMs = (Stopwatch.GetTimestamp() - s0) * 1000 / Stopwatch.Frequency;
                 }
+                if (low) { if (sendMs > 250) q = Math.Max(15, q - 6); else if (sendMs < 80) q = Math.Min(40, q + 2); }       // calidad adaptable al enlace
                 (prev, now) = (now, prev);
 
                 if (changed.Count == 0) { Thread.Sleep(15); continue; }
@@ -262,6 +264,7 @@ public class DesktopServer : BackgroundService
             if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(given), Encoding.UTF8.GetBytes(token))) return;
             viewer = Clean(await AudioSender.ReadLine(ns, hs.Token) ?? "");
             if (hello == "AUDIOLAN-DESK2") low = await AudioSender.ReadLine(ns, hs.Token) == "1";
+            if (low) c.SendBufferSize = 32768;      // enlace lento (Bluetooth o túnel): una cola grande guardaría segundos de imagen y todo se vería con retraso
         }
         catch { return; }
 

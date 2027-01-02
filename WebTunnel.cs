@@ -17,7 +17,7 @@ public static class WebTunnel
     public static bool IsSlow(this Peer p) => p.Bt is not null || p.IsWeb();
     public static bool IsWebUrl(string url) => url.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
 
-    static int PortOf(string svc) => svc switch { "audio" => AudioSender.Port, "desktop" => DesktopServer.Port, _ => 0 };
+    static int PortOf(string svc) => svc switch { "audio" => AudioSender.Port, "desktop" => DesktopServer.ListenPort, _ => 0 };
 
     // ---------- Servidor ----------
     public static void Map(WebApplication app, string token)
@@ -32,7 +32,10 @@ public static class WebTunnel
             if (!ctx.WebSockets.IsWebSocketRequest) { ctx.Response.StatusCode = 400; return; }
             using var ws = await ctx.WebSockets.AcceptWebSocketAsync();
             using var tcp = new TcpClient { NoDelay = true };
-            if (svc == "audio") tcp.ReceiveBufferSize = 8192;      // sin colas largas entre el emisor y el túnel
+            // Sin colas largas entre el emisor y el túnel, ni en el socket hacia Cloudflare: lo que no cabe se nota enseguida en el emisor, que baja la calidad o salta fotogramas,
+            // en vez de acumular segundos de audio o de imagen (el retraso que se vería al mover el ratón).
+            tcp.ReceiveBufferSize = svc == "audio" ? 8192 : 16384;
+            try { var sk = ctx.Features.Get<Microsoft.AspNetCore.Connections.Features.IConnectionSocketFeature>()?.Socket; if (sk is not null) sk.SendBufferSize = svc == "audio" ? 16384 : 65536; } catch { }
             try { await tcp.ConnectAsync(IPAddress.Loopback, port, ctx.RequestAborted); } catch { try { await ws.CloseAsync(WebSocketCloseStatus.InternalServerError, "sin servicio", CancellationToken.None); } catch { } return; }
             await Pump(ws, tcp.GetStream(), ctx.RequestAborted);
         });

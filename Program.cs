@@ -43,6 +43,7 @@ builder.Services.AddHostedService(_ => desktop);
 builder.Services.AddHostedService(_ => new BtService(port, store));
 builder.Services.AddHostedService(_ => new AudioServerService(store, receiver));
 builder.Services.AddHostedService(_ => new HeadphoneService(receiver));
+builder.Services.AddHostedService(_ => new TunnelService());       // túnel de Cloudflare mientras AudioLan esté abierto (si está configurado)
 var app = builder.Build();
 
 

@@ -18,7 +18,7 @@ import javax.net.ssl.SSLSocketFactory;
 // pasan por un túnel HTTPS (Cloudflare Tunnel), que no deja pasar TCP crudo. El servidor (/tunnel/audio, /tunnel/desktop) los une al puerto local.
 final class WsSocket extends Socket {
     private static final SecureRandom RND = new SecureRandom();
-    private SSLSocket ssl; private InputStream rawIn; private OutputStream rawOut;
+    private SSLSocket ssl; private Socket under; private InputStream rawIn; private OutputStream rawOut;
     private final Object writeLock = new Object();
     private final In in = new In(); private final Out out = new Out();
 
@@ -31,14 +31,18 @@ final class WsSocket extends Socket {
 
     private void connectWs(String base, String token, String svc, int timeoutMs) throws IOException {
         URI u = URI.create(base.replaceAll("/+$", ""));
-        if (!"https".equalsIgnoreCase(u.getScheme()) || u.getHost() == null) throw new IOException("Dirección no válida: hace falta https://");
-        String host = u.getHost(); int port = u.getPort() > 0 ? u.getPort() : 443;
-        Socket plain = new Socket(); plain.connect(new java.net.InetSocketAddress(host, port), timeoutMs); plain.setTcpNoDelay(true);
-        ssl = (SSLSocket) ((SSLSocketFactory) SSLSocketFactory.getDefault()).createSocket(plain, host, port, true);
-        // SSLSocket no comprueba por sí solo que el certificado sea del equipo al que se llama: se pide la verificación del nombre (HTTPS) en el propio saludo TLS.
-        javax.net.ssl.SSLParameters sp = ssl.getSSLParameters(); sp.setEndpointIdentificationAlgorithm("HTTPS"); ssl.setSSLParameters(sp);
-        ssl.setSoTimeout(timeoutMs); ssl.startHandshake();
-        rawIn = ssl.getInputStream(); rawOut = ssl.getOutputStream();
+        String host = u.getHost(); boolean local = "127.0.0.1".equals(host);          // solo para pruebas en la misma máquina: sin TLS
+        if (host == null || !("https".equalsIgnoreCase(u.getScheme()) || (local && "http".equalsIgnoreCase(u.getScheme())))) throw new IOException("Dirección no válida: hace falta https://");
+        boolean tls = "https".equalsIgnoreCase(u.getScheme()); int port = u.getPort() > 0 ? u.getPort() : 443;
+        Socket plain = new Socket(); plain.setReceiveBufferSize(65536);          // sin una cola grande de imagen atrasada en el celular
+        plain.connect(new java.net.InetSocketAddress(host, port), timeoutMs); plain.setTcpNoDelay(true);
+        if (tls) {
+            ssl = (SSLSocket) ((SSLSocketFactory) SSLSocketFactory.getDefault()).createSocket(plain, host, port, true);
+            // SSLSocket no comprueba por sí solo que el certificado sea del equipo al que se llama: se pide la verificación del nombre (HTTPS) en el propio saludo TLS.
+            javax.net.ssl.SSLParameters sp = ssl.getSSLParameters(); sp.setEndpointIdentificationAlgorithm("HTTPS"); ssl.setSSLParameters(sp);
+            ssl.setSoTimeout(timeoutMs); ssl.startHandshake();
+            rawIn = ssl.getInputStream(); rawOut = ssl.getOutputStream();
+        } else { under = plain; plain.setSoTimeout(timeoutMs); rawIn = plain.getInputStream(); rawOut = plain.getOutputStream(); }
 
         byte[] k = new byte[16]; RND.nextBytes(k); String key = Base64.getEncoder().encodeToString(k);
         String req = "GET " + (u.getPath() == null ? "" : u.getPath().replaceAll("/+$", "")) + "/tunnel/" + svc + " HTTP/1.1\r\nHost: " + host + "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
@@ -52,7 +56,7 @@ final class WsSocket extends Socket {
             String want = Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-1").digest((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").getBytes(StandardCharsets.US_ASCII)));
             if (!want.equals(accept)) throw new IOException("Respuesta de WebSocket no válida");
         } catch (java.security.NoSuchAlgorithmException e) { throw new IOException(e); }
-        ssl.setSoTimeout(0);
+        (ssl != null ? (Socket) ssl : under).setSoTimeout(0);
     }
 
     private String readLine() throws IOException {
@@ -110,12 +114,13 @@ final class WsSocket extends Socket {
 
     @Override public InputStream getInputStream() { return in; }
     @Override public OutputStream getOutputStream() { return out; }
-    @Override public void setSoTimeout(int t) throws java.net.SocketException { if (ssl != null) ssl.setSoTimeout(t); }
+    @Override public void setSoTimeout(int t) throws java.net.SocketException { if (ssl != null) ssl.setSoTimeout(t); else if (under != null) under.setSoTimeout(t); }
     @Override public void setTcpNoDelay(boolean on) { }
     @Override public synchronized void close() throws IOException { closeQuietly(); }
     private void closeQuietly() {
         try { if (rawOut != null) writeFrame(8, new byte[]{0x03, (byte) 0xE8}, 0, 2); } catch (Exception ignored) { }
         try { if (ssl != null) ssl.close(); } catch (IOException ignored) { }
+        try { if (under != null) under.close(); } catch (IOException ignored) { }
         try { super.close(); } catch (IOException ignored) { }
     }
 }

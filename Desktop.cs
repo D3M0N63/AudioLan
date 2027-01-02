@@ -26,13 +26,15 @@ public static class Shared { public static PeerStore Store = null!; }
 public class DesktopServer : BackgroundService
 {
     public const int Port = 5059;
+    // Solo para pruebas: permite levantar una segunda copia en otro puerto sin chocar con la instalada.
+    public static readonly int ListenPort = int.TryParse(Environment.GetEnvironmentVariable("AUDIOLAN_DESKTOP_PORT"), out var testPort) && testPort is > 1024 and < 65536 ? testPort : Port;
     readonly string token;
     int active;
     public DesktopServer(string token) { this.token = token; }
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
-        await TcpServe.Run(Port, "escritorio remoto", c => Serve(c, ct), ct);
+        await TcpServe.Run(ListenPort, "escritorio remoto", c => Serve(c, ct), ct);
     }
 
     static string Clean(string s) => new string(s.Where(ch => !char.IsControl(ch)).ToArray()).Trim() is { Length: > 0 } t ? (t.Length > 40 ? t[..40] : t) : "otro equipo";
@@ -53,6 +55,7 @@ public class DesktopServer : BackgroundService
             if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(given), Encoding.UTF8.GetBytes(token))) return;
             viewer = Clean(await AudioSender.ReadLine(ns, hs.Token) ?? "");
             if (hello == "AUDIOLAN-DESK2") low = await AudioSender.ReadLine(ns, hs.Token) == "1";
+            if (low) c.SendBufferSize = 32768;      // enlace lento (Bluetooth o túnel): una cola grande guardaría segundos de imagen y todo se vería con retraso
         }
         catch { return; }
 
@@ -268,6 +271,7 @@ public static class ScreenGrab
         byte[] prev = Array.Empty<byte>(), now = Array.Empty<byte>();
         Rectangle rect = Rectangle.Empty; int applied = -1;
         bool first = true, notified = false;
+        int q = 40; long sendMs = 0;                 // calidad JPEG del modo de poco ancho de banda: se adapta a lo que tarda el envío
         try
         {
             while (!ct.IsCancellationRequested)
@@ -327,7 +331,7 @@ public static class ScreenGrab
 
                 if (first || changed.Count > tilesX * tilesY * 0.45)
                 {
-                    Send(ns, 1, Encode(cur, low ? 40 : 65)); first = false;
+                    long s0 = Stopwatch.GetTimestamp(); Send(ns, 1, Encode(cur, low ? q : 65)); first = false; sendMs = (Stopwatch.GetTimestamp() - s0) * 1000 / Stopwatch.Frequency;
                 }
                 else if (changed.Count > 0)
                 {
@@ -336,11 +340,12 @@ public static class ScreenGrab
                     foreach (var r in changed)
                     {
                         using var tile = cur.Clone(r, PixelFormat.Format32bppArgb);
-                        var jpg = Encode(tile, low ? 45 : 72);
+                        var jpg = Encode(tile, low ? q + 5 : 72);
                         bw.Write((ushort)r.X); bw.Write((ushort)r.Y); bw.Write(jpg.Length); bw.Write(jpg);
                     }
-                    Send(ns, 2, ms.ToArray());
+                    long s0 = Stopwatch.GetTimestamp(); Send(ns, 2, ms.ToArray()); sendMs = (Stopwatch.GetTimestamp() - s0) * 1000 / Stopwatch.Frequency;
                 }
+                if (low) { if (sendMs > 250) q = Math.Max(15, q - 6); else if (sendMs < 80) q = Math.Min(40, q + 2); }
                 (prev, now) = (now, prev);
 
                 if (changed.Count == 0) { Thread.Sleep(15); continue; }
