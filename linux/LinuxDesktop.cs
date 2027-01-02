@@ -237,13 +237,15 @@ public class HostClipboard
 public class DesktopServer : BackgroundService
 {
     public const int Port = 5059;
+    // Solo para pruebas: permite levantar una segunda copia en otro puerto sin chocar con la instalada.
+    public static readonly int ListenPort = int.TryParse(Environment.GetEnvironmentVariable("AUDIOLAN_DESKTOP_PORT"), out var testPort) && testPort is > 1024 and < 65536 ? testPort : Port;
     readonly string token;
     int active;
     public DesktopServer(string token) { this.token = token; }
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
-        await TcpServe.Run(Port, "escritorio remoto", c => Serve(c, ct), ct);
+        await TcpServe.Run(ListenPort, "escritorio remoto", c => Serve(c, ct), ct);
     }
 
     static string Clean(string s) => new string(s.Where(ch => !char.IsControl(ch)).ToArray()).Trim() is { Length: > 0 } t ? (t.Length > 40 ? t[..40] : t) : "otro equipo";
